@@ -1,0 +1,1 @@
+khi chi(cafe, tuần) > 300k hoặc chi(ăn uống, ngày) > 200k và chi(đi lại, ngày) > 100k thì báo "Hôm nay hơi mạnh tay"

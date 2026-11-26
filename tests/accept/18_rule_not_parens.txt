@@ -1,0 +1,1 @@
+khi không (chi(cafe, tuần) < 100k) và (chi(cafe, ngày) + chi(ăn uống, ngày)) / 2 >= 150k thì báo "Trung bình hơi cao"

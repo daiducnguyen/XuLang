@@ -1,0 +1,2 @@
+nhóm A = B
+nhóm B = A

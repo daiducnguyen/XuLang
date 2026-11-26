@@ -1,0 +1,1 @@
+khi chi(cafe, tuần) * chi(ăn uống, tuần) > 1tr thì báo "Lạ quá"

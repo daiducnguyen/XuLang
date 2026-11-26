@@ -1,0 +1,1 @@
+khi chi(cafe, tuần) > 300k thì báo "Hết tiền

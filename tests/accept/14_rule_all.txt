@@ -1,0 +1,1 @@
+khi chi(tất cả, tháng) > ngân sách(tất cả) thì báo "Tháng này tiêu lố rồi!"

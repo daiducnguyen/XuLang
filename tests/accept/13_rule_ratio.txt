@@ -1,0 +1,1 @@
+khi chi(cafe, tuần) > 0.8 * ngân sách(cafe) thì báo "Sắp vượt ngân sách cafe!"
