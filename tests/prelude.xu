@@ -1,0 +1,9 @@
+# Saved state that every test starts from (like a user who has already used Xu).
+# run.py checks this file first, then checks each test against its symbol table.
+nhóm cafe = cf, trà sữa, highlands
+nhóm ăn uống = cơm, phở, bún, cafe
+nhóm đi lại = grab, xăng
+nhóm nhà cửa = tiền nhà, điện, nước
+ngân sách cafe 500k / tháng
+ngân sách ăn uống 3tr / tháng
+ngân sách tất cả 8tr / tháng

@@ -1,7 +1,7 @@
 grammar XuLang;
 
 // =====================================================================
-//  XuLang v0.1 - a language for recording and managing expenses in Xu
+//  XuLang v0.2 - a language for recording and managing expenses in Xu
 //  One statement per line. There are 5 kinds of statement:
 //    1. Record expenses  hôm nay: cơm tấm 40k, cf 29k
 //    2. Declare a group  nhóm cafe = cf, trà sữa, highlands
@@ -33,10 +33,11 @@ groupDecl   : NHOM name EQ name (COMMA name)* ;          // nhóm cafe = cf, tr�
 budget      : NGAN_SACH name MONEY SLASH period ;        // ngân sách cafe 500k / tháng
 
 // ---- 4. Query ----
-query       : XEM TONG name timeRange                    // total:   xem tổng cafe tháng này
-            | XEM CHI_TIET name timeRange                // details: xem chi tiết ăn uống tuần này
-            | XEM TOP NUMBER NHOM timeRange              // top N:   xem top 3 nhóm tháng này
-            | SO_SANH name timeRange VOI timeRange       // compare: so sánh cafe tháng này với tháng trước
+// Each alternative has a label (#...), so the visitor gets one method per kind of query
+query       : XEM TONG name timeRange                    # totalQuery     // xem tổng cafe tháng này
+            | XEM CHI_TIET name timeRange                # detailQuery    // xem chi tiết ăn uống tuần này
+            | XEM TOP NUMBER NHOM timeRange              # topQuery       // xem top 3 nhóm tháng này
+            | SO_SANH name timeRange VOI timeRange       # compareQuery   // so sánh cafe tháng này với tháng trước
             ;
 // Note: the rule must not be called "range" (it clashes with Python's built-in range)
 timeRange   : period (NAY | TRUOC)                       // this/last: tháng này, tuần trước
@@ -74,8 +75,8 @@ factor      : MONEY
             | call
             | LPAREN expr RPAREN
             ;
-call        : CHI LPAREN name COMMA period RPAREN        // amount spent: chi(cafe, tuần)
-            | NGAN_SACH LPAREN name RPAREN               // budget:       ngân sách(cafe)
+call        : CHI LPAREN name COMMA period RPAREN        # spentCall      // amount spent: chi(cafe, tuần)
+            | NGAN_SACH LPAREN name RPAREN               # budgetCall     // budget:       ngân sách(cafe)
             ;
 
 // ---- Names (items, groups) ----

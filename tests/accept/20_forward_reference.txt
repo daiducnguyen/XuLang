@@ -1,0 +1,4 @@
+# Used before it is declared: the checker makes two passes
+khi chi(sách vở, tháng) > ngân sách(sách vở) thì báo "Mua sách nhiều quá"
+ngân sách sách vở 300k / tháng
+nhóm sách vở = sách, bút
