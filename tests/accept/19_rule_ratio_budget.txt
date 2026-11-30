@@ -1,0 +1,1 @@
+khi chi(cafe, tháng) / ngân sách(cafe) >= 0.9 thì báo "Đã dùng 90% ngân sách cafe"
