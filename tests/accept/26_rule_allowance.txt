@@ -1,0 +1,2 @@
+thu nhập lương 10tr / tháng
+khi chi(tất cả, ngày) > hạn mức thì báo "Hôm nay tiêu lố rồi"

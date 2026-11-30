@@ -1,13 +1,16 @@
 grammar XuLang;
 
 // =====================================================================
-//  XuLang v0.2 - a language for recording and managing expenses in Xu
-//  One statement per line. There are 5 kinds of statement:
+//  XuLang v0.3 - a language for recording and managing expenses in Xu
+//  One statement per line. There are 8 kinds of statement:
 //    1. Record expenses  hôm nay: cơm tấm 40k, cf 29k
 //    2. Declare a group  nhóm cafe = cf, trà sữa, highlands
 //    3. Set a budget     ngân sách cafe 500k / tháng
 //    4. Query            xem tổng cafe tháng này
 //    5. Alert rule       khi chi(cafe, tuần) > 0.8 * ngân sách(cafe) thì báo "..."
+//    6. Declare income   thu nhập lương 8tr / tháng
+//    7. Savings goal     tiết kiệm 2tr / tháng
+//    8. Delete expense   xoá hôm nay: cf 29k
 //  Keywords are Vietnamese on purpose: they are the syntax of the language.
 // =====================================================================
 
@@ -19,6 +22,9 @@ statement   : spend
             | budget
             | query
             | alertRule
+            | income
+            | savingGoal
+            | deleteSpend
             ;
 
 // ---- 1. Record expenses ----
@@ -38,6 +44,8 @@ query       : XEM TONG name timeRange                    # totalQuery     // xem
             | XEM CHI_TIET name timeRange                # detailQuery    // xem chi tiết ăn uống tuần này
             | XEM TOP NUMBER NHOM timeRange              # topQuery       // xem top 3 nhóm tháng này
             | SO_SANH name timeRange VOI timeRange       # compareQuery   // so sánh cafe tháng này với tháng trước
+            | XEM TRUNG_BINH name timeRange              # averageQuery   // xem trung bình ăn uống tháng này
+            | XEM HAN_MUC                                # allowanceQuery // xem hạn mức
             ;
 // Note: the rule must not be called "range" (it clashes with Python's built-in range)
 timeRange   : period (NAY | TRUOC)                       // this/last: tháng này, tuần trước
@@ -73,11 +81,21 @@ term        : term (MUL | SLASH) factor
 factor      : MONEY
             | NUMBER
             | call
+            | HAN_MUC                                    // daily allowance (Money): hạn mức
             | LPAREN expr RPAREN
             ;
 call        : CHI LPAREN name COMMA period RPAREN        # spentCall      // amount spent: chi(cafe, tuần)
             | NGAN_SACH LPAREN name RPAREN               # budgetCall     // budget:       ngân sách(cafe)
             ;
+
+// ---- 6. Declare income ----
+income      : THU_NHAP name MONEY SLASH period ;         // thu nhập lương 8tr / tháng
+
+// ---- 7. Savings goal ----
+savingGoal  : TIET_KIEM MONEY SLASH period ;             // tiết kiệm 2tr / tháng
+
+// ---- 8. Delete an expense that was entered by mistake ----
+deleteSpend : XOA spend ;                                // xoá hôm nay: cf 29k
 
 // ---- Names (items, groups) ----
 // A name is one or more words. Soft keywords may still be used inside names,
@@ -91,11 +109,15 @@ softKeyword : NHOM | XEM | TONG | TOP | CHI | BAO | VA | KHONG | VOI
 // ===== Lexer rules =====
 // Multi-word keywords are a single token and allow several spaces in between.
 // Thanks to longest match, "ngân sách" beats WORD "ngân", while "ngân hàng" stays two WORDs.
-NGAN_SACH : 'ngân' [ \t]+ 'sách' ;                      // budget
-HOM_NAY   : 'hôm' [ \t]+ 'nay' ;                        // today
-HOM_QUA   : 'hôm' [ \t]+ 'qua' ;                        // yesterday
-CHI_TIET  : 'chi' [ \t]+ 'tiết' ;                       // details
-SO_SANH   : 'so' [ \t]+ 'sánh' ;                        // compare
+NGAN_SACH  : 'ngân' [ \t]+ 'sách' ;        // budget
+HOM_NAY    : 'hôm' [ \t]+ 'nay' ;          // today
+HOM_QUA    : 'hôm' [ \t]+ 'qua' ;          // yesterday
+CHI_TIET   : 'chi' [ \t]+ 'tiết' ;         // details
+SO_SANH    : 'so' [ \t]+ 'sánh' ;          // compare
+THU_NHAP   : 'thu' [ \t]+ 'nhập' ;         // income
+TIET_KIEM  : 'tiết' [ \t]+ 'kiệm' ;        // savings goal
+HAN_MUC    : 'hạn' [ \t]+ 'mức' ;          // daily allowance
+TRUNG_BINH : 'trung' [ \t]+ 'bình' ;       // average
 
 // Single-word keywords (declared BEFORE WORD so they win when the lengths are equal)
 KHI    : 'khi' ;        // when
@@ -116,6 +138,7 @@ THANG  : 'tháng' ;      // month
 NAM    : 'năm' ;        // year
 NAY    : 'này' ;        // this
 TRUOC  : 'trước' ;      // last
+XOA    : 'xoá' | 'xóa' ; // delete (both spellings are common)
 
 // Values
 MONEY  : DIGIT+ ('.' DIGIT+)? ('k' | 'tr')               // 40k, 2.5tr

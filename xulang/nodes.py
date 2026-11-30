@@ -117,6 +117,35 @@ class CompareQuery(Node):
 
 
 @dataclass
+class AverageQuery(Node):        # xem trung bình ăn uống tháng này
+    target: str
+    time: TimeRange
+
+
+@dataclass
+class AllowanceQuery(Node):      # xem hạn mức
+    pass
+
+
+@dataclass
+class Income(Node):              # thu nhập lương 8tr / tháng
+    name: str
+    amount: Money
+    period: str
+
+
+@dataclass
+class SavingGoal(Node):          # tiết kiệm 2tr / tháng
+    amount: Money
+    period: str
+
+
+@dataclass
+class Delete(Node):              # xoá hôm nay: cf 29k
+    spend: Spend                 # the expense line to remove
+
+
+@dataclass
 class AlertRule(Node):
     condition: Node              # Or | And | Not | Compare
     message: str
@@ -171,6 +200,11 @@ class BudgetCall(Node):          # ngân sách(cafe)
     target: str
 
 
+@dataclass
+class Allowance(Node):           # hạn mức: how much can still be spent per day (Money)
+    pass
+
+
 # ------------------------------------------------------------ printing
 PERIOD_VI = {"day": "ngày", "week": "tuần", "month": "tháng", "year": "năm"}
 PRECEDENCE = {"+": 1, "-": 1, "*": 2, "/": 2}
@@ -207,6 +241,8 @@ def to_text(expr):
         return f"chi({expr.target}, {PERIOD_VI[expr.period]})"
     if isinstance(expr, BudgetCall):
         return f"ngân sách({expr.target})"
+    if isinstance(expr, Allowance):
+        return "hạn mức"
     if isinstance(expr, BinOp):
         left, right = to_text(expr.left), to_text(expr.right)
         # put brackets back only where they are needed

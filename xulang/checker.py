@@ -4,11 +4,11 @@ The parser only checks the SHAPE of a sentence. This phase checks its MEANING.
 For example, "xem tổng cafee tháng này" parses fine, but 'cafee' is not a known group.
 
 WHAT TO IMPLEMENT
-  The errors E1-E15 and warnings W1-W8 in docs/spec.md, section 8.
+  The errors E1-E17 and warnings W1-W10 in docs/spec.md, section 8.
   Sections 4 and 5 of the spec explain the type rules and each statement.
 
 DONE WHEN
-  python3 run.py test   ->   Summary: 40/40 tests behaved as expected
+  python3 run.py test   ->   Summary: 53/53 tests behaved as expected
   Every file in tests/semantic must end with REJECTED (semantic), and every file
   in tests/accept must stay ACCEPTED (warnings are fine there).
 
@@ -33,6 +33,8 @@ HINTS
   * Compare names ignoring case and extra spaces: " ".join(name.split()).casefold()
   * "Did you mean ...?": difflib.get_close_matches
   * Days in a month: calendar.monthrange(year, month)[1]
+  * Money plan (thu nhập, tiết kiệm, ngân sách tất cả): convert every amount to
+    per month before comparing them (spec section 10)
   * Types: write type_of(expr) that returns 'money', 'number', or None when the
     expression already has an error, so one mistake gives only one message.
 """
