@@ -90,6 +90,12 @@ class ASTBuilder(XuLangVisitor):
         return at(N.CompareQuery(self.visit(ctx.name()), self.visit(ctx.timeRange(0)),
                                  self.visit(ctx.timeRange(1))), ctx)
 
+    def visitAverageQuery(self, ctx):
+        return at(N.AverageQuery(self.visit(ctx.name()), self.visit(ctx.timeRange())), ctx)
+
+    def visitAllowanceQuery(self, ctx):
+        return at(N.AllowanceQuery(), ctx)
+
     def visitTimeRange(self, ctx):
         if ctx.HOM_NAY():
             return at(N.TimeRange("day", "this"), ctx)
@@ -147,6 +153,8 @@ class ASTBuilder(XuLangVisitor):
             return number(ctx.NUMBER())
         if ctx.call():
             return self.visit(ctx.call())
+        if ctx.HAN_MUC():
+            return at(N.Allowance(), ctx)
         return self.visit(ctx.expr())                    # ( expr ): brackets disappear too
 
     def visitSpentCall(self, ctx):
@@ -154,6 +162,17 @@ class ASTBuilder(XuLangVisitor):
 
     def visitBudgetCall(self, ctx):
         return at(N.BudgetCall(self.visit(ctx.name())), ctx)
+
+    # ---- 6-8. income, savings goal, delete ----
+    def visitIncome(self, ctx):
+        return at(N.Income(self.visit(ctx.name()), money(ctx.MONEY()),
+                           self.visit(ctx.period())), ctx)
+
+    def visitSavingGoal(self, ctx):
+        return at(N.SavingGoal(money(ctx.MONEY()), self.visit(ctx.period())), ctx)
+
+    def visitDeleteSpend(self, ctx):
+        return at(N.Delete(self.visit(ctx.spend())), ctx)
 
     # ---- names ----
     def visitName(self, ctx):                            # word+  ->  "trà sữa"
