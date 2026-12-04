@@ -1,0 +1,3 @@
+# W10: average over a single day
+# expect: W10
+xem trung bình cafe hôm nay

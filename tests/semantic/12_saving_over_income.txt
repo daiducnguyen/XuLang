@@ -1,2 +1,3 @@
+# expect: E16
 thu nhập lương 5tr / tháng
 tiết kiệm 6tr / tháng

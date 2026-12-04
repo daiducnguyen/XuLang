@@ -1,0 +1,4 @@
+# W9: budget 'tất cả' (8tr in the prelude) + savings > income
+# expect: W9
+thu nhập lương 9tr / tháng
+tiết kiệm 2tr / tháng

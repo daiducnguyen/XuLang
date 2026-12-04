@@ -1,1 +1,2 @@
+# expect: E9
 khi chi(đi lại, tuần) > 0.5 * ngân sách(đi lại) thì báo "Đi lại tốn quá"

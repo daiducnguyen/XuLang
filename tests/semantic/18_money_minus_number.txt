@@ -1,0 +1,2 @@
+# expect: E11
+khi chi(cafe, tháng) - 1 > 100k thì báo "Lạ quá"

@@ -1,0 +1,2 @@
+# expect: E13
+khi 1 / chi(cafe, tuần) > 0.5 thì báo "Lạ quá"

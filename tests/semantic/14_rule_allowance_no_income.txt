@@ -1,1 +1,2 @@
+# expect: E17
 khi chi(tất cả, ngày) > hạn mức thì báo "Hôm nay tiêu lố rồi"

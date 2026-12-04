@@ -1,2 +1,3 @@
+# expect: E4
 nhóm A = B
 nhóm B = A
