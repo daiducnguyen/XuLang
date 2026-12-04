@@ -150,7 +150,8 @@ class SemanticChecker:
     Pass 2: validate every statement and expression against the symbol table.
     """
 
-    def __init__(self, table: SymbolTable):
+    def __init__(self, table: SymbolTable, today: Optional[datetime.date] = None):
+        self.today = today or datetime.date.today()
         self.prev_groups = copy.deepcopy(table.groups)
         self.table = table
         self.diagnostics: List[Diagnostic] = []
@@ -222,7 +223,7 @@ class SemanticChecker:
         """E6 (invalid date) and W2 (future date)."""
         if date is None or date.kind != "date":
             return
-        year = date.year if date.year is not None else datetime.date.today().year
+        year = date.year if date.year is not None else self.today.year
         if not (1 <= date.month <= 12):
             self.error(date, f"ngày '{date}' không hợp lệ: tháng phải từ 1 đến 12")
             return
@@ -233,7 +234,7 @@ class SemanticChecker:
                 f"ngày '{date}' không tồn tại: tháng {date.month}/{year} chỉ có {max_day} ngày",
             )
             return
-        if datetime.date(year, date.month, date.day) > datetime.date.today():
+        if datetime.date(year, date.month, date.day) > self.today:
             self.warn(date, f"ngày '{date}' ở trong tương lai")
 
     def check_known_target(self, node: N.Node, target: str) -> bool:
@@ -248,6 +249,11 @@ class SemanticChecker:
     def check_money_plan(self, node: N.Node):
         """E16 (savings > income) and W9 (budget tất cả + savings > income)."""
         if not self.table.incomes or self.table.saving_goal is None:
+            return
+        # An amount <= 0 already has E5; a plan built on it would only add noise
+        if self.table.saving_goal.amount <= 0 or any(
+            inc.amount <= 0 for inc in self.table.incomes.values()
+        ):
             return
 
         total_income = self.table.total_monthly_income()
@@ -323,18 +329,16 @@ class SemanticChecker:
             self.error(stmt, f"'{stmt.name}' là nhóm có sẵn, không thể khai báo lại")
             return
 
-        # W4: group declared twice in the same program
+        # W4: group declared twice in the same program (the later definition wins)
         if key in self.seen_groups_in_prog:
             self.warn(
                 stmt,
-                f"nhóm '{stmt.name}' được khai báo hơn một lần trong cùng chương trình",
+                f"nhóm '{stmt.name}' được khai báo hơn một lần trong cùng chương trình, "
+                f"dùng định nghĩa sau",
             )
-            old_members = self.seen_groups_in_prog[key]
-        else:
-            old_members = self.prev_groups[key].members if key in self.prev_groups else None
-
-        # W5: group redefined with different members
-        if old_members is not None:
+        # W5: group from an earlier session redefined with different members
+        elif key in self.prev_groups:
+            old_members = self.prev_groups[key].members
             if {norm(m) for m in stmt.members} != {norm(m) for m in old_members}:
                 self.warn(
                     stmt,
@@ -402,20 +406,20 @@ class SemanticChecker:
         # E8: both time ranges must use the same period
         if stmt.first.period != stmt.second.period:
             self.error(
-                stmt,
+                stmt.second,
                 f"không thể so sánh '{N.time_text(stmt.first)}' với "
                 f"'{N.time_text(stmt.second)}': phải cùng là ngày, tuần, tháng hoặc năm",
             )
         # W7: comparing a range with itself
         elif stmt.first.which == stmt.second.which:
-            self.warn(stmt, f"đang so sánh '{N.time_text(stmt.first)}' với chính nó")
+            self.warn(stmt.second, f"đang so sánh '{N.time_text(stmt.first)}' với chính nó")
 
     def check_AverageQuery(self, stmt: N.AverageQuery):
         self.check_known_target(stmt, stmt.target)
         # W10: average over a single day is just the total
         if stmt.time.period == "day":
             self.warn(
-                stmt,
+                stmt.time,
                 f"trung bình trong 1 ngày ('{N.time_text(stmt.time)}') chính là tổng chi tiêu",
             )
 
@@ -559,7 +563,7 @@ class SemanticChecker:
             self.check_positive_money(item.amount)
 
 
-def check(program, table=None):
+def check(program, table=None, today=None):
     """Check a program (an N.Program) against a symbol table.
 
     Returns (diagnostics, new_table). The table passed in must not be changed:
@@ -567,6 +571,6 @@ def check(program, table=None):
     keeps new_table only when there are no errors.
     """
     new_table = copy.deepcopy(table) if table else SymbolTable()
-    checker = SemanticChecker(new_table)
+    checker = SemanticChecker(new_table, today)
     checker.check_program(program)
     return checker.diagnostics, new_table
