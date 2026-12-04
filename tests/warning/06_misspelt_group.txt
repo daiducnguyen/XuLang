@@ -1,0 +1,3 @@
+# W6: member looks like a misspelt group
+# expect: W6
+nhóm ăn vặt = bánh, cafee

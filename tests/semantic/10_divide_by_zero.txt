@@ -1,1 +1,2 @@
+# expect: E14
 khi chi(cafe, tuần) / 0 > 100k thì báo "Chia cho 0"

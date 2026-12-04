@@ -1,6 +1,4 @@
-import sys, os, glob, subprocess, importlib, unicodedata
-from antlr4 import *
-from antlr4.error.ErrorListener import ErrorListener
+import sys, os, glob, re, subprocess, datetime
 
 # ===== Settings =====
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -10,19 +8,9 @@ CPL_Dest = 'CompiledFiles'
 SRC = GRAMMAR + '.g4'
 TESTS = os.path.join(DIR, 'tests')
 PRELUDE = os.path.join(TESTS, 'prelude.xu')    # saved state every test starts from
+TEST_TODAY = datetime.date(2026, 12, 1)         # tests check dates against a fixed "today"
 PAD = '\n        '                             # lines up multi-line output after "Input : "
 sys.path.insert(0, DIR)                         # so CompiledFiles/ and xulang/ can be imported
-
-
-class ErrorCollector(ErrorListener):
-    """Collects lexer/parser errors instead of printing them to the console."""
-    def __init__(self, kind):
-        super().__init__()
-        self.kind = kind
-        self.errors = []
-
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
-        self.errors.append(f'{self.kind} error at {line}:{column}: {msg}')
 
 
 def printBreak():
@@ -36,88 +24,51 @@ def generateAntlr2Python():
     print('Generate successfully')
 
 
-def tokenName(lexer, token):
-    names = lexer.symbolicNames
-    if token.type < len(names) and names[token.type] != '<INVALID>':
-        return names[token.type]
-    return lexer.literalNames[token.type]
-
-
 def show(text):
     return text.replace('\r', '\\r').replace('\n', '\\n')
 
 
-def loadGenerated():
-    Lexer = getattr(importlib.import_module(f'{CPL_Dest}.{GRAMMAR}Lexer'), f'{GRAMMAR}Lexer')
-    Parser = getattr(importlib.import_module(f'{CPL_Dest}.{GRAMMAR}Parser'), f'{GRAMMAR}Parser')
-    return Lexer, Parser
+def analyse(text, table, verbose=True, today=None):
+    """Run every phase on one piece of XuLang (xulang.analyse) and print what each phase
+    produced (verbose=False prints errors only). Returns (outcome, new symbol table, rule
+    codes), where outcome is 'ok', 'syntax' or 'semantic'."""
+    from xulang import analyse as run_phases   # imported here: 'gen' must work before CompiledFiles exists
 
-
-def parse(text):
-    """Phases 1-2: lexer and parser. Returns (lexer, tokens, parser, tree, syntax errors)."""
-    Lexer, Parser = loadGenerated()
-
-    # Lexer only: list the tokens
-    lexer = Lexer(InputStream(text))
-    lexErrors = ErrorCollector('Lexer')
-    lexer.removeErrorListeners()
-    lexer.addErrorListener(lexErrors)
-    tokens = lexer.getAllTokens()
-
-    # Lexer + parser: build the parse tree
-    lexer2 = Lexer(InputStream(text))
-    lexer2.removeErrorListeners()
-    parser = Parser(CommonTokenStream(lexer2))
-    parseErrors = ErrorCollector('Parser')
-    parser.removeErrorListeners()
-    parser.addErrorListener(parseErrors)
-    tree = parser.program()
-    return lexer, tokens, parser, tree, lexErrors.errors + parseErrors.errors
-
-
-def analyse(text, table, verbose=True):
-    """Run every phase on one piece of XuLang and print what each phase produced
-    (verbose=False prints errors only). Returns (outcome, new symbol table),
-    where outcome is 'ok', 'syntax' or 'semantic'."""
-    from xulang import ASTBuilder, check, dump
-
-    # Normalise Unicode to NFC so that "ngân" typed in decomposed form still matches the keyword
-    text = unicodedata.normalize('NFC', text)
-    lexer, tokens, parser, tree, syntaxErrors = parse(text)
+    result = run_phases(text, table, today)
     if verbose:
-        print('Input : ' + PAD.join(text.strip().splitlines()))
-        print('Tokens: ' + ' '.join(f"{tokenName(lexer, t)}('{show(t.text)}')" for t in tokens))
-        print('Tree  : ' + tree.toStringTree(recog=parser))
-    if syntaxErrors:
-        print('\n'.join(syntaxErrors))
-        print('Result: REJECTED (syntax)')
-        return 'syntax', table
-
-    # Phase 3: parse tree -> AST
-    program = ASTBuilder().visit(tree)
-    if verbose:
-        print('AST   : ' + PAD.join(dump(program).splitlines()))
-
-    # Phase 4: semantic check against the symbol table
-    diagnostics, newTable = check(program, table)
-    for d in diagnostics:
+        print('Input : ' + PAD.join(result.text.strip().splitlines()))
+        print('Tokens: ' + ' '.join(f"{name}('{show(t)}')" for name, t in result.tokens))
+        print('Tree  : ' + result.tree)
+        if result.program is not None:
+            print('AST   : ' + PAD.join(result.ast.splitlines()))
+    for d in result.diagnostics:
         if verbose or d.level == 'error':
             print(d)
-    if any(d.level == 'error' for d in diagnostics):
+    codes = {d.code for d in result.diagnostics}
+    if not result.syntax_ok:
+        print('Result: REJECTED (syntax)')
+        return 'syntax', result.table, codes
+    if not result.ok:
         print('Result: REJECTED (semantic)')
-        return 'semantic', table
+        return 'semantic', result.table, codes
     if verbose:
         print('Result: ACCEPTED')
-    return 'ok', newTable
+    return 'ok', result.table, codes
 
 
 def loadPrelude():
-    outcome, table = analyse(open(PRELUDE, encoding='utf-8').read(), None, verbose=False)
+    outcome, table, _ = analyse(open(PRELUDE, encoding='utf-8').read(), None, verbose=False)
     if outcome != 'ok':
         sys.exit('The prelude itself has errors, fix it first')
     print(f'Loaded {os.path.relpath(PRELUDE, DIR)}: {len(table.groups)} groups, '
           f'{len(table.budgets)} budgets')
     return table
+
+
+def expectedCodes(text):
+    """Rule codes a test expects, from a line such as '# expect: E6' or '# expect: W3 W5'."""
+    m = re.search(r'^#\s*expect:\s*(.+)$', text, re.M)
+    return set(m.group(1).split()) if m else None
 
 
 def runTest():
@@ -126,21 +77,28 @@ def runTest():
     # tests/accept  : valid statements                -> expect ACCEPTED
     # tests/reject  : lexical or syntax errors        -> expect REJECTED (syntax)
     # tests/semantic: valid syntax but wrong meaning  -> expect REJECTED (semantic)
-    expected = {'accept': 'ok', 'reject': 'syntax', 'semantic': 'semantic'}
+    # tests/warning : valid, with a warning           -> expect ACCEPTED
+    # A '# expect: <codes>' line also requires exactly those rule codes (docs/spec.md section 8)
+    expected = {'accept': 'ok', 'reject': 'syntax', 'semantic': 'semantic', 'warning': 'ok'}
     label = {'ok': 'ACCEPTED', 'syntax': 'REJECTED (syntax)', 'semantic': 'REJECTED (semantic)'}
     passed = total = 0
     for path in sorted(glob.glob(os.path.join(TESTS, '*', '*.txt'))):
         group = os.path.basename(os.path.dirname(path))
         printBreak()
         print(f'Test  : {group}/{os.path.basename(path)}')
+        text = open(path, encoding='utf-8').read()
         # Every test starts from the same prelude table, so tests do not affect each other
-        outcome, _ = analyse(open(path, encoding='utf-8').read(), table)
+        outcome, _, codes = analyse(text, table, today=TEST_TODAY)
         if group in expected:
             total += 1
-            if outcome == expected[group]:
-                passed += 1
-            else:
+            want = expectedCodes(text)
+            if outcome != expected[group]:
                 print('>>> UNEXPECTED: expected ' + label[expected[group]])
+            elif want is not None and codes != want:
+                print(f'>>> UNEXPECTED: expected rules {" ".join(sorted(want))}, '
+                      f'got {" ".join(sorted(codes)) or "none"}')
+            else:
+                passed += 1
     printBreak()
     print(f'Summary: {passed}/{total} tests behaved as expected')
     print('Run tests completely')

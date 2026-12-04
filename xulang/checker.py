@@ -67,9 +67,18 @@ class Diagnostic:
     line: int
     col: int
     message: str        # in Vietnamese: end users read it
+    code: str = ""      # rule in docs/spec.md section 8: 'E1'..'E17', 'W1'..'W10',
+                        # or 'LEXER' / 'PARSER' for errors found before the checker runs
 
     def __str__(self):
-        kind = "Semantic error" if self.level == "error" else "Warning"
+        if self.level == "warning":
+            kind = "Warning"
+        elif self.code == "LEXER":
+            kind = "Lexer error"
+        elif self.code == "PARSER":
+            kind = "Parser error"
+        else:
+            kind = "Semantic error"
         return f"{kind} at {self.line}:{self.col}: {self.message}"
 
 
@@ -159,11 +168,11 @@ class SemanticChecker:
         self.seen_groups_in_prog: Dict[str, List[str]] = {}
 
     # ---- diagnostic helpers ----
-    def error(self, node: N.Node, message: str):
-        self.diagnostics.append(Diagnostic("error", node.line, node.col, message))
+    def error(self, code: str, node: N.Node, message: str):
+        self.diagnostics.append(Diagnostic("error", node.line, node.col, message, code))
 
-    def warn(self, node: N.Node, message: str):
-        self.diagnostics.append(Diagnostic("warning", node.line, node.col, message))
+    def warn(self, code: str, node: N.Node, message: str):
+        self.diagnostics.append(Diagnostic("warning", node.line, node.col, message, code))
 
     # ---- entry point ----
     def check_program(self, program: N.Program):
@@ -217,7 +226,7 @@ class SemanticChecker:
     def check_positive_money(self, money: N.Money):
         """E5: money amounts must be > 0."""
         if money.amount <= 0:
-            self.error(money, f"số tiền '{money.text}' phải lớn hơn 0")
+            self.error("E5", money, f"số tiền '{money.text}' phải lớn hơn 0")
 
     def check_date(self, date: Optional[N.DateValue]):
         """E6 (invalid date) and W2 (future date)."""
@@ -225,24 +234,25 @@ class SemanticChecker:
             return
         year = date.year if date.year is not None else self.today.year
         if not (1 <= date.month <= 12):
-            self.error(date, f"ngày '{date}' không hợp lệ: tháng phải từ 1 đến 12")
+            self.error("E6", date, f"ngày '{date}' không hợp lệ: tháng phải từ 1 đến 12")
             return
         max_day = calendar.monthrange(year, date.month)[1]
         if not (1 <= date.day <= max_day):
             self.error(
+                "E6",
                 date,
                 f"ngày '{date}' không tồn tại: tháng {date.month}/{year} chỉ có {max_day} ngày",
             )
             return
         if datetime.date(year, date.month, date.day) > self.today:
-            self.warn(date, f"ngày '{date}' ở trong tương lai")
+            self.warn("W2", date, f"ngày '{date}' ở trong tương lai")
 
     def check_known_target(self, node: N.Node, target: str) -> bool:
         """E1: target must be a known group, member, item, or built-in."""
         known = self.table.known_names()
         if norm(target) not in known:
             hint = suggest(target, known)
-            self.error(node, f"không tìm thấy nhóm hay mục '{target}'.{hint}")
+            self.error("E1", node, f"không tìm thấy nhóm hay mục '{target}'.{hint}")
             return False
         return True
 
@@ -264,6 +274,7 @@ class SemanticChecker:
         # E16: savings goal larger than total income
         if monthly_saving > total_income:
             self.error(
+                "E16",
                 node,
                 f"tiết kiệm ({fmt_money(monthly_saving)}/tháng) nhiều hơn "
                 f"tổng thu nhập ({fmt_money(total_income)}/tháng)",
@@ -276,6 +287,7 @@ class SemanticChecker:
             monthly_budget = to_monthly(all_budget.amount, all_budget.period)
             if monthly_budget + monthly_saving > total_income:
                 self.warn(
+                    "W9",
                     node,
                     f"ngân sách 'tất cả' ({fmt_money(monthly_budget)}/tháng) cộng tiết kiệm "
                     f"({fmt_money(monthly_saving)}/tháng) vượt quá tổng thu nhập "
@@ -316,6 +328,7 @@ class SemanticChecker:
             # W1: item not in any group
             if not self.table.item_in_any_group(item.name):
                 self.warn(
+                    "W1",
                     item,
                     f"'{item.name}' chưa thuộc nhóm nào, sẽ được tính vào nhóm 'khác'",
                 )
@@ -326,12 +339,13 @@ class SemanticChecker:
 
         # E2: built-in group cannot be redeclared
         if key in BUILTINS:
-            self.error(stmt, f"'{stmt.name}' là nhóm có sẵn, không thể khai báo lại")
+            self.error("E2", stmt, f"'{stmt.name}' là nhóm có sẵn, không thể khai báo lại")
             return
 
         # W4: group declared twice in the same program (the later definition wins)
         if key in self.seen_groups_in_prog:
             self.warn(
+                "W4",
                 stmt,
                 f"nhóm '{stmt.name}' được khai báo hơn một lần trong cùng chương trình, "
                 f"dùng định nghĩa sau",
@@ -341,6 +355,7 @@ class SemanticChecker:
             old_members = self.prev_groups[key].members
             if {norm(m) for m in stmt.members} != {norm(m) for m in old_members}:
                 self.warn(
+                    "W5",
                     stmt,
                     f"nhóm '{stmt.name}' được định nghĩa lại với thành viên khác trước",
                 )
@@ -356,17 +371,18 @@ class SemanticChecker:
             mk = norm(m)
             # E3: 'tất cả' cannot be a member
             if mk == ALL_GROUP:
-                self.error(stmt, "không thể đưa 'tất cả' vào trong nhóm")
+                self.error("E3", stmt, "không thể đưa 'tất cả' vào trong nhóm")
                 continue
             # W3: repeated member
             if mk in seen_members:
-                self.warn(stmt, f"thành viên '{m}' bị lặp lại trong nhóm '{stmt.name}'")
+                self.warn("W3", stmt, f"thành viên '{m}' bị lặp lại trong nhóm '{stmt.name}'")
             seen_members.add(mk)
             # W6: member is not a group but looks like a misspelt group name
             if mk not in self.table.groups and mk not in BUILTINS:
                 hint = suggest(m, other_groups, cutoff=0.75)
                 if hint:
                     self.warn(
+                        "W6",
                         stmt,
                         f"'{m}' không phải tên nhóm, có thể bạn gõ nhầm.{hint}",
                     )
@@ -378,7 +394,7 @@ class SemanticChecker:
             if cycle_set not in self.reported_cycles:
                 self.reported_cycles.add(cycle_set)
                 display = " → ".join(self.table.groups[k].name for k in cycle)
-                self.error(stmt, f"các nhóm lồng nhau thành vòng: {display}")
+                self.error("E4", stmt, f"các nhóm lồng nhau thành vòng: {display}")
 
     # ---- 3. Budget ----
     def check_Budget(self, stmt: N.Budget):
@@ -397,6 +413,7 @@ class SemanticChecker:
         val = stmt.count.value
         if val < 1 or val != int(val):
             self.error(
+                "E7",
                 stmt.count,
                 f"số lượng '{stmt.count.text}' phải là số nguyên từ 1 trở lên",
             )
@@ -406,19 +423,21 @@ class SemanticChecker:
         # E8: both time ranges must use the same period
         if stmt.first.period != stmt.second.period:
             self.error(
+                "E8",
                 stmt.second,
                 f"không thể so sánh '{N.time_text(stmt.first)}' với "
                 f"'{N.time_text(stmt.second)}': phải cùng là ngày, tuần, tháng hoặc năm",
             )
         # W7: comparing a range with itself
         elif stmt.first.which == stmt.second.which:
-            self.warn(stmt.second, f"đang so sánh '{N.time_text(stmt.first)}' với chính nó")
+            self.warn("W7", stmt.second, f"đang so sánh '{N.time_text(stmt.first)}' với chính nó")
 
     def check_AverageQuery(self, stmt: N.AverageQuery):
         self.check_known_target(stmt, stmt.target)
         # W10: average over a single day is just the total
         if stmt.time.period == "day":
             self.warn(
+                "W10",
                 stmt.time,
                 f"trung bình trong 1 ngày ('{N.time_text(stmt.time)}') chính là tổng chi tiêu",
             )
@@ -426,17 +445,18 @@ class SemanticChecker:
     def check_AllowanceQuery(self, stmt: N.AllowanceQuery):
         # E17: hạn mức requires at least one income
         if not self.table.incomes:
-            self.error(stmt, "chưa khai báo thu nhập nên chưa tính được hạn mức")
+            self.error("E17", stmt, "chưa khai báo thu nhập nên chưa tính được hạn mức")
 
     # ---- 5. AlertRule ----
     def check_AlertRule(self, stmt: N.AlertRule):
         # E15: alert message must not be empty
         if stmt.message.strip() == "":
-            self.error(stmt, "nội dung báo không được để trống")
+            self.error("E15", stmt, "nội dung báo không được để trống")
         reads_data = self.check_cond(stmt.condition)
         # W8: condition reads no expense/budget/allowance data
         if not reads_data:
             self.warn(
+                "W8",
                 stmt,
                 "điều kiện cảnh báo không đọc dữ liệu nào nên kết quả luôn cố định",
             )
@@ -456,6 +476,7 @@ class SemanticChecker:
             if lt is not None and rt is not None and lt != rt:
                 hint = self._money_typo_hint(node.left, node.right)
                 self.error(
+                    "E10",
                     node,
                     f"không thể so sánh {TYPE_VI[lt]} ({N.to_text(node.left)}) với "
                     f"{TYPE_VI[rt]} ({N.to_text(node.right)}).{hint}",
@@ -476,12 +497,12 @@ class SemanticChecker:
             if self.check_known_target(expr, expr.target):
                 # E9: target must have a budget
                 if norm(expr.target) not in self.table.budgets:
-                    self.error(expr, f"'{expr.target}' chưa có ngân sách")
+                    self.error("E9", expr, f"'{expr.target}' chưa có ngân sách")
             return "money", True
         if isinstance(expr, N.Allowance):
             # E17: hạn mức requires at least one income
             if not self.table.incomes:
-                self.error(expr, "chưa khai báo thu nhập nên chưa tính được hạn mức")
+                self.error("E17", expr, "chưa khai báo thu nhập nên chưa tính được hạn mức")
             return "money", True
         if isinstance(expr, N.BinOp):
             lt, lr = self.type_of(expr.left)
@@ -490,7 +511,7 @@ class SemanticChecker:
 
             # E14: division by literal 0 (check even if left had an error? only if right is 0)
             if expr.op == "/" and self._is_zero_literal(expr.right):
-                self.error(expr, f"không thể chia cho 0 trong '{N.to_text(expr)}'")
+                self.error("E14", expr, f"không thể chia cho 0 trong '{N.to_text(expr)}'")
                 return None, reads
 
             if lt is None or rt is None:
@@ -502,6 +523,7 @@ class SemanticChecker:
                     op_vi = "cộng" if expr.op == "+" else "trừ"
                     hint = self._money_typo_hint(expr.left, expr.right)
                     self.error(
+                        "E11",
                         expr,
                         f"không thể lấy {TYPE_VI[lt]} {op_vi} {TYPE_VI[rt]} "
                         f"trong '{N.to_text(expr)}'.{hint}",
@@ -513,6 +535,7 @@ class SemanticChecker:
                 # E12: Money * Money is invalid
                 if lt == "money" and rt == "money":
                     self.error(
+                        "E12",
                         expr,
                         f"không thể nhân Tiền với Tiền trong '{N.to_text(expr)}'",
                     )
@@ -523,6 +546,7 @@ class SemanticChecker:
                 # E13: Number / Money is invalid
                 if lt == "number" and rt == "money":
                     self.error(
+                        "E13",
                         expr,
                         f"không thể lấy Số chia cho Tiền trong '{N.to_text(expr)}'",
                     )

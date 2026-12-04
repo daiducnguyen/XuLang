@@ -1,0 +1,2 @@
+# expect: E15
+khi chi(cafe, tuần) > 300k thì báo ""

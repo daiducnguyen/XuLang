@@ -1,0 +1,2 @@
+# expect: E3
+nhóm ăn chơi = cf, tất cả

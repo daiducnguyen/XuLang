@@ -1,0 +1,3 @@
+# W7: range compared with itself
+# expect: W7
+so sánh cafe tuần này với tuần này

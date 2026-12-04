@@ -1,0 +1,4 @@
+# W4: group declared twice in one program
+# expect: W4
+nhóm học = sách
+nhóm học = sách, bút

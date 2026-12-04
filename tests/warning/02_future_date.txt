@@ -1,0 +1,3 @@
+# W2: date in the future (tests use today = 01/12/2026)
+# expect: W2
+25/12: cơm 40k
