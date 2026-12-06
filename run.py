@@ -154,17 +154,57 @@ def tryText(arg):
     analyse(text, table)
 
 
+def execText(arg):
+    """Parse, check, and execute a XuLang script (or inline text) starting from the prelude."""
+    from xulang import ASTBuilder, Interpreter, check
+
+    text = open(arg, encoding='utf-8').read() if os.path.isfile(arg) else arg.replace('\\n', '\n')
+    prelude_text = unicodedata.normalize('NFC', open(PRELUDE, encoding='utf-8').read())
+    _, _, _, prelude_tree, prelude_err = parse(prelude_text)
+    if prelude_err:
+        sys.exit('The prelude itself has errors, fix it first')
+    prelude_ast = ASTBuilder().visit(prelude_tree)
+    _, table = check(prelude_ast, None)
+
+    interp = Interpreter()
+    interp.execute(prelude_ast)
+
+    text = unicodedata.normalize('NFC', text)
+    _, _, _, tree, syntaxErrors = parse(text)
+    if syntaxErrors:
+        print('\n'.join(syntaxErrors))
+        print('Result: REJECTED (syntax)')
+        return
+    program = ASTBuilder().visit(tree)
+    diagnostics, _ = check(program, table)
+    for d in diagnostics:
+        print(d)
+    if any(d.level == 'error' for d in diagnostics):
+        print('Result: REJECTED (semantic)')
+        return
+
+    printBreak()
+    for res in interp.execute(program):
+        print(res.message)
+        if res.sql:
+            print('  [SQL] ' + res.sql.replace('\n', '\n        '))
+    interp.close()
+
+
 def main(argv):
     if len(argv) < 1:
         print('python3 run.py gen            # generate lexer/parser/visitor from the grammar')
         print('python3 run.py test           # run every file in tests/')
         print('python3 run.py try "<text>"   # check one sentence; use \\n between lines, or give a file')
+        print('python3 run.py exec "<text>"  # check and run a script (or file) with the interpreter')
     elif argv[0] == 'gen':
         generateAntlr2Python()
     elif argv[0] == 'test':
         runTest()
     elif argv[0] == 'try' and len(argv) > 1:
         tryText(argv[1])
+    elif argv[0] == 'exec' and len(argv) > 1:
+        execText(argv[1])
 
 
 if __name__ == '__main__':
