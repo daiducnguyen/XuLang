@@ -1,0 +1,12 @@
+# Spending more than the plan allows: the limit is 0, not a negative amount per day
+thu nhập lương 3tr / tháng
+hôm nay: tiền nhà 3tr5
+xem hạn mức
+# Expected output:
+#> Đã khai báo thu nhập 'lương': 3.000.000đ / tháng
+#> Đã ghi chi tiêu ngày 01/12/2026: tiền nhà 3.500.000đ
+#> Hạn mức chi tiêu hôm nay: 0đ/ngày (đã chi vượt kế hoạch tháng này 500.000đ)
+#>   - Thu nhập/tháng: 3.000.000đ
+#>   - Tiết kiệm/tháng: 0đ
+#>   - Đã chi tháng này: 3.500.000đ
+#>   - Còn lại: -500.000đ cho 31 ngày

@@ -1,0 +1,18 @@
+# A rule fires when its condition becomes true, not again while it stays true (spec Q5)
+khi chi(cafe, tuần) > 100k thì báo "Cafe tuần này lố rồi"
+hôm nay: cf 60k
+hôm nay: cf 50k
+hôm nay: trà sữa 45k
+xoá hôm nay: trà sữa 45k
+xoá hôm nay: cf 50k
+hôm nay: cf 50k
+# Expected output:
+#> Đã lưu quy tắc cảnh báo: "Cafe tuần này lố rồi"
+#> Đã ghi chi tiêu ngày 01/12/2026: cf 60.000đ
+#> Đã ghi chi tiêu ngày 01/12/2026: cf 50.000đ
+#> ⚠️ Cảnh báo: Cafe tuần này lố rồi
+#> Đã ghi chi tiêu ngày 01/12/2026: trà sữa 45.000đ
+#> Đã xoá chi tiêu ngày 01/12/2026: trà sữa 45.000đ
+#> Đã xoá chi tiêu ngày 01/12/2026: cf 50.000đ
+#> Đã ghi chi tiêu ngày 01/12/2026: cf 50.000đ
+#> ⚠️ Cảnh báo: Cafe tuần này lố rồi

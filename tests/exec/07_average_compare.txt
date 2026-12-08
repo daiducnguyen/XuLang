@@ -1,0 +1,15 @@
+# This week = Monday 30/11 to Tuesday 01/12 (2 days)
+hôm nay: cf 30k
+hôm qua: cf 20k
+2/11: cf 100k
+xem trung bình cafe tuần này
+so sánh cafe tháng này với tháng trước
+# Expected output:
+#> Đã ghi chi tiêu ngày 01/12/2026: cf 30.000đ
+#> Đã ghi chi tiêu ngày 30/11/2026: cf 20.000đ
+#> Đã ghi chi tiêu ngày 02/11/2026: cf 100.000đ
+#> Trung bình 'cafe' (tuần này, 2 ngày): 25.000đ/ngày (tổng 50.000đ)
+#> So sánh 'cafe':
+#>   - tháng này: 30.000đ
+#>   - tháng trước: 120.000đ
+#>   - Chênh lệch: -90.000đ (-75.0%)

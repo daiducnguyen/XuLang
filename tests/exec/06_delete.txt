@@ -1,0 +1,11 @@
+# xoá removes the most recent matching expense; a missing one is reported (spec Q7)
+hôm nay: grab 52k, grab 52k
+xoá hôm nay: grab 52k, xăng 50k
+xem chi tiết đi lại hôm nay
+# Expected output:
+#> Đã ghi chi tiêu ngày 01/12/2026: grab 52.000đ, grab 52.000đ
+#> Đã xoá chi tiêu ngày 01/12/2026: grab 52.000đ
+#> Không tìm thấy khoản chi 'xăng' (50.000đ) ngày 01/12/2026 để xoá
+#> Chi tiết 'đi lại' (hôm nay):
+#>   - 01/12/2026: grab (52.000đ)
+#>   Tổng: 52.000đ

@@ -279,7 +279,7 @@ khi chi(cafe, tuần) > 0.8 * ngân sách(cafe) thì báo "Sắp vượt ngân s
 khi chi(cafe, tháng) / ngân sách(cafe) >= 0.9 thì báo "Đã dùng 90% ngân sách cafe"
 ```
 
-**Meaning:** the rule is saved. After every new expense, every saved rule is evaluated, and if its condition is true its message is shown (see section 11, Q5).
+**Meaning:** the rule is saved. After every new expense, every saved rule is evaluated, and its message is shown when its condition **becomes** true. While the condition stays true, later expenses do not repeat the message; once it is false again (a new week starts for `chi(cafe, tuần)`, or an expense is deleted), it can be shown again (section 11, Q5).
 
 **Checks:**
 - all type rules (section 4)
@@ -378,6 +378,8 @@ Income and savings goal are converted to per month first (section 10). Example o
 - income 8tr and savings goal 2tr, so 6tr can be spent this month
 - already spent 5tr2, so 800k is left
 - 4 days are left (27–30/11), so the limit is **200k/day**
+
+If more than the plan allows has already been spent, `xem hạn mức` shows **0đ/ngày** and how much was overspent. In a rule, `hạn mức` keeps its negative value, so `chi(tất cả, ngày) > hạn mức` is true.
 
 | Built-in group | Contains |
 |---|---|
@@ -528,10 +530,10 @@ Example: `thu nhập dạy kèm 500k / tuần` counts as 500k × 52/12 ≈ 2.166
 | Q1 | Phone keyboards capitalize the first letter, so `Xem tổng …` and `Hôm nay: …` currently fail, and so does `40K`. | Let the lexer accept a capital first letter for keywords and `K`/`TR` for money |
 | Q2 | `chi(cafe, tuần) > 0.8 * ngân sách(cafe)` compares a **week** of spending with a **monthly** budget. | Convert `ngân sách(X)` to the period of the `chi` it is compared with, or warn |
 | Q3 | First-word matching misfires: `điện thoại` counts towards `nhà cửa` because that group contains `điện`. | Keep it (it is convenient) but show which group an item went to, or switch to exact match only |
-| Q4 | `xem top N nhóm` counts nested groups twice (`cafe` is inside `ăn uống`). | Rank only groups that are not inside another group |
-| Q5 | Does an alert fire every time its condition is true, or once per period? | Once per period, so the user is not spammed |
+| Q4 | `xem top N nhóm` counts nested groups twice (`cafe` is inside `ăn uống`). | **Decided:** rank only groups that are not inside another group, plus `khác` |
+| Q5 | Does an alert fire every time its condition is true, or once per period? | **Decided:** when the condition becomes true (false → true), so the user is not spammed (5.5) |
 | Q6 | Parser errors are ANTLR messages in English. | The app translates the common ones into Vietnamese |
-| Q7 | `xoá` when several expenses match the line, or none does. | Several: remove the most recent one. None: the interpreter reports an error |
+| Q7 | `xoá` when several expenses match the line, or none does. | **Decided:** several: remove the most recent one. None: the interpreter reports it and deletes nothing |
 
 **Known quirks:**
 - `7up` is read as the two words `7 up`.

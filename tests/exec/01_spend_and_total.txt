@@ -1,0 +1,12 @@
+# Record expenses, then read totals (tests run on Tuesday 01/12/2026)
+hôm nay: cơm tấm 40k, cf 29k, grab 52k
+hôm qua: phở 45k, trà sữa 45k
+xem tổng ăn uống hôm nay
+xem tổng cafe tuần này
+xem tổng tất cả tháng trước
+# Expected output:
+#> Đã ghi chi tiêu ngày 01/12/2026: cơm tấm 40.000đ, cf 29.000đ, grab 52.000đ
+#> Đã ghi chi tiêu ngày 30/11/2026: phở 45.000đ, trà sữa 45.000đ
+#> Tổng chi 'ăn uống' (hôm nay): 69.000đ
+#> Tổng chi 'cafe' (tuần này): 74.000đ
+#> Tổng chi 'tất cả' (tháng trước): 90.000đ

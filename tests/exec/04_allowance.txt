@@ -1,0 +1,14 @@
+# hạn mức = (8tr - 2tr - 3tr) / 31 days left in December
+thu nhập lương 8tr / tháng
+tiết kiệm 2tr / tháng
+hôm nay: tiền nhà 3tr
+xem hạn mức
+# Expected output:
+#> Đã khai báo thu nhập 'lương': 8.000.000đ / tháng
+#> Đã đặt mục tiêu tiết kiệm: 2.000.000đ / tháng
+#> Đã ghi chi tiêu ngày 01/12/2026: tiền nhà 3.000.000đ
+#> Hạn mức chi tiêu hôm nay: 96.774đ/ngày
+#>   - Thu nhập/tháng: 8.000.000đ
+#>   - Tiết kiệm/tháng: 2.000.000đ
+#>   - Đã chi tháng này: 3.000.000đ
+#>   - Còn lại: 3.000.000đ cho 31 ngày
