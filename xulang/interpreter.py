@@ -4,6 +4,15 @@ Executes a validated AST (after ASTBuilder + semantic checker):
   - Stores expenses in SQLite (in-memory by default, or a .db file)
   - Translates queries into real SQL (and returns the SQL for the "inside view")
   - Evaluates alert rules after every new expense
+
+Groups, budgets, incomes and the savings goal are read from the checker's
+SymbolTable (the table analyse() returns), so there is one copy of them:
+
+    result = analyse(text, table)
+    if result.ok:
+        table = result.table
+        for r in interp.execute(result.program, table):
+            print(r.message)
 """
 import calendar
 import datetime
@@ -12,17 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from . import nodes as N
-from .checker import (
-    ALL_GROUP,
-    OTHER_GROUP,
-    BudgetInfo,
-    GroupInfo,
-    IncomeInfo,
-    SavingInfo,
-    fmt_money,
-    norm,
-    to_monthly,
-)
+from .checker import ALL_GROUP, OTHER_GROUP, SymbolTable, fmt_money, norm, to_monthly
 
 
 # ---------------------------------------------------------------- results
@@ -93,17 +92,37 @@ class Interpreter:
     """Stateful XuLang interpreter backed by SQLite."""
 
     def __init__(self, db_path: str = ":memory:", today: Optional[datetime.date] = None):
-        self.today = today or datetime.date.today()
-        self.conn = sqlite3.connect(db_path)
+        self._today = today             # None: the real date, read on every use
+        # check_same_thread=False: Streamlit runs every rerun of the app in a new thread,
+        # and the interpreter kept in st.session_state must keep working there
+        self.conn = sqlite3.connect(db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self._init_db()
 
-        # Declarations and saved alert rules
-        self.groups: Dict[str, GroupInfo] = {}
-        self.budgets: Dict[str, BudgetInfo] = {}
-        self.incomes: Dict[str, IncomeInfo] = {}
-        self.saving_goal: Optional[SavingInfo] = None
+        self.table = SymbolTable()      # declarations: the checker's table, see execute()
         self.rules: List[N.AlertRule] = []
+        self.rule_was_true: List[bool] = []   # per rule: its condition after the last check
+
+    @property
+    def today(self) -> datetime.date:
+        return self._today or datetime.date.today()
+
+    # Declarations live in the checker's SymbolTable
+    @property
+    def groups(self):
+        return self.table.groups
+
+    @property
+    def budgets(self):
+        return self.table.budgets
+
+    @property
+    def incomes(self):
+        return self.table.incomes
+
+    @property
+    def saving_goal(self):
+        return self.table.saving_goal
 
     def _init_db(self):
         self.conn.execute(
@@ -123,23 +142,11 @@ class Interpreter:
         self.conn.close()
 
     # ---- entry point ----
-    def execute(self, program: N.Program) -> List[StatementResult]:
-        """Execute every statement in a validated N.Program and return results."""
-        # First pass for declarations so forward references work at runtime too
-        for stmt in program.statements:
-            if isinstance(stmt, N.GroupDecl):
-                self.groups[norm(stmt.name)] = GroupInfo(stmt.name, list(stmt.members))
-            elif isinstance(stmt, N.Budget):
-                self.budgets[norm(stmt.target)] = BudgetInfo(
-                    stmt.target, stmt.amount.amount, stmt.period
-                )
-            elif isinstance(stmt, N.Income):
-                self.incomes[norm(stmt.name)] = IncomeInfo(
-                    stmt.name, stmt.amount.amount, stmt.period
-                )
-            elif isinstance(stmt, N.SavingGoal):
-                self.saving_goal = SavingInfo(stmt.amount.amount, stmt.period)
-
+    def execute(self, program: N.Program, table: SymbolTable) -> List[StatementResult]:
+        """Execute every statement of a program the checker accepted. `table` is the
+        table the checker returned for it: it already holds the program's declarations
+        (read first, so a group can be used before the line that declares it)."""
+        self.table = table
         results: List[StatementResult] = []
         for stmt in program.statements:
             method = getattr(self, "exec_" + type(stmt).__name__, None)
@@ -287,7 +294,6 @@ class Interpreter:
 
     # ---- 2. GroupDecl ----
     def exec_GroupDecl(self, stmt: N.GroupDecl) -> List[StatementResult]:
-        self.groups[norm(stmt.name)] = GroupInfo(stmt.name, list(stmt.members))
         return [
             StatementResult(
                 kind="group",
@@ -297,9 +303,6 @@ class Interpreter:
 
     # ---- 3. Budget ----
     def exec_Budget(self, stmt: N.Budget) -> List[StatementResult]:
-        self.budgets[norm(stmt.target)] = BudgetInfo(
-            stmt.target, stmt.amount.amount, stmt.period
-        )
         return [
             StatementResult(
                 kind="budget",
@@ -452,8 +455,13 @@ class Interpreter:
 
     def exec_AllowanceQuery(self, stmt: N.AllowanceQuery) -> List[StatementResult]:
         daily, info, sql = self._compute_allowance()
+        if daily < 0:
+            first = (f"Hạn mức chi tiêu hôm nay: 0đ/ngày "
+                     f"(đã chi vượt kế hoạch tháng này {fmt_money(-info['remaining'])})")
+        else:
+            first = f"Hạn mức chi tiêu hôm nay: {fmt_money(daily)}/ngày"
         msg = (
-            f"Hạn mức chi tiêu hôm nay: {fmt_money(daily)}/ngày\n"
+            f"{first}\n"
             f"  - Thu nhập/tháng: {fmt_money(info['monthly_income'])}\n"
             f"  - Tiết kiệm/tháng: {fmt_money(info['monthly_saving'])}\n"
             f"  - Đã chi tháng này: {fmt_money(info['spent_month'])}\n"
@@ -464,6 +472,7 @@ class Interpreter:
     # ---- 5. AlertRule ----
     def exec_AlertRule(self, stmt: N.AlertRule) -> List[StatementResult]:
         self.rules.append(stmt)
+        self.rule_was_true.append(False)    # so it can fire on the next expense
         return [
             StatementResult(
                 kind="rule",
@@ -473,9 +482,6 @@ class Interpreter:
 
     # ---- 6. Income ----
     def exec_Income(self, stmt: N.Income) -> List[StatementResult]:
-        self.incomes[norm(stmt.name)] = IncomeInfo(
-            stmt.name, stmt.amount.amount, stmt.period
-        )
         return [
             StatementResult(
                 kind="income",
@@ -488,7 +494,6 @@ class Interpreter:
 
     # ---- 7. SavingGoal ----
     def exec_SavingGoal(self, stmt: N.SavingGoal) -> List[StatementResult]:
-        self.saving_goal = SavingInfo(stmt.amount.amount, stmt.period)
         return [
             StatementResult(
                 kind="saving",
@@ -540,24 +545,32 @@ class Interpreter:
                         sql=render_sql(del_sql, del_params),
                     )
                 )
+        # Deleting can make a condition false again: update the rules without reporting,
+        # so a rule can fire again the next time its condition becomes true
+        self._evaluate_rules(report=False)
         return results
 
     # ---- alert rule evaluation ----
-    def _evaluate_rules(self) -> List[StatementResult]:
+    def _evaluate_rules(self, report: bool = True) -> List[StatementResult]:
+        """Spec 5.5 and Q5: a rule fires when its condition becomes true. While it stays
+        true, later expenses do not repeat the message; once it is false again (e.g. a new
+        week starts for chi(cafe, tuần)), it can fire again."""
         alerts: List[StatementResult] = []
-        for rule in self.rules:
+        for i, rule in enumerate(self.rules):
             try:
-                if self._eval_cond(rule.condition):
-                    alerts.append(
-                        StatementResult(
-                            kind="alert",
-                            message=f"⚠️ Cảnh báo: {rule.message}",
-                            data={"rule_message": rule.message},
-                        )
-                    )
+                now = self._eval_cond(rule.condition)
             except ZeroDivisionError:
                 # Runtime division by zero (e.g. chi(A, tuần) / chi(B, tuần) when B = 0)
-                continue
+                now = False
+            if report and now and not self.rule_was_true[i]:
+                alerts.append(
+                    StatementResult(
+                        kind="alert",
+                        message=f"⚠️ Cảnh báo: {rule.message}",
+                        data={"rule_message": rule.message},
+                    )
+                )
+            self.rule_was_true[i] = now
         return alerts
 
     def _eval_cond(self, node: N.Node) -> bool:
