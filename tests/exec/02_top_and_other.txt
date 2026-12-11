@@ -1,0 +1,11 @@
+# 'cafe' is inside 'ăn uống', so only top-level groups are ranked; 'sách' is in no group
+hôm nay: cơm 50k, cf 30k, grab 100k, sách 200k, tiền nhà 3tr
+xem top 3 nhóm tháng này
+xem tổng khác tháng này
+# Expected output:
+#> Đã ghi chi tiêu ngày 01/12/2026: cơm 50.000đ, cf 30.000đ, grab 100.000đ, sách 200.000đ, tiền nhà 3.000.000đ
+#> Top 3 nhóm chi nhiều nhất (tháng này):
+#>   1. nhà cửa: 3.000.000đ
+#>   2. khác: 200.000đ
+#>   3. đi lại: 100.000đ
+#> Tổng chi 'khác' (tháng này): 200.000đ

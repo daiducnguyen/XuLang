@@ -71,6 +71,39 @@ def expectedCodes(text):
     return set(m.group(1).split()) if m else None
 
 
+def runExecTests(paths):
+    """tests/exec: run a program with the interpreter (prelude first, today = TEST_TODAY)
+    and compare what it prints with the lines starting with '#> ' in the same file."""
+    from xulang import analyse as run_phases, Interpreter
+
+    passed = 0
+    for path in paths:
+        printBreak()
+        print(f'Test  : exec/{os.path.basename(path)}')
+        text = open(path, encoding='utf-8').read()
+        want = [line[3:] for line in text.splitlines() if line.startswith('#> ')]
+        interp = Interpreter(today=TEST_TODAY)
+        prelude = run_phases(open(PRELUDE, encoding='utf-8').read(), None, TEST_TODAY)
+        interp.execute(prelude.program, prelude.table)
+        result = run_phases(text, prelude.table, TEST_TODAY)
+        if not result.ok:
+            print('\n'.join(str(d) for d in result.errors))
+            print('>>> UNEXPECTED: the program must be accepted')
+            continue
+        got = [line for res in interp.execute(result.program, result.table)
+               for line in res.message.splitlines()]
+        interp.close()
+        print('\n'.join(got))
+        if got == want:
+            passed += 1
+        else:
+            for i, (g, w) in enumerate(zip(got + [''] * len(want), want + [''] * len(got))):
+                if g != w:
+                    print(f'>>> UNEXPECTED at output line {i + 1}: expected {w!r}, got {g!r}')
+                    break
+    return passed, len(paths)
+
+
 def runTest():
     print(f'Running testcases for {SRC}...')
     table = loadPrelude()
@@ -84,6 +117,8 @@ def runTest():
     passed = total = 0
     for path in sorted(glob.glob(os.path.join(TESTS, '*', '*.txt'))):
         group = os.path.basename(os.path.dirname(path))
+        if group == 'exec':
+            continue                    # run by runExecTests below
         printBreak()
         print(f'Test  : {group}/{os.path.basename(path)}')
         text = open(path, encoding='utf-8').read()
@@ -99,6 +134,9 @@ def runTest():
                       f'got {" ".join(sorted(codes)) or "none"}')
             else:
                 passed += 1
+    # tests/exec    : accepted programs run by the interpreter -> expect the '#> ' output
+    p, t = runExecTests(sorted(glob.glob(os.path.join(TESTS, 'exec', '*.txt'))))
+    passed, total = passed + p, total + t
     printBreak()
     print(f'Summary: {passed}/{total} tests behaved as expected')
     print('Run tests completely')
@@ -112,17 +150,46 @@ def tryText(arg):
     analyse(text, table)
 
 
+def execText(arg, today=None):
+    """Check a script (or a file) and, if it is accepted, run it with the interpreter.
+    Starts from the prelude, like 'try'."""
+    from xulang import analyse as run_phases, Interpreter
+
+    text = open(arg, encoding='utf-8').read() if os.path.isfile(arg) else arg.replace('\\n', '\n')
+    interp = Interpreter(today=today)
+    prelude = run_phases(open(PRELUDE, encoding='utf-8').read(), None, today)
+    if not prelude.ok:
+        sys.exit('The prelude itself has errors, fix it first')
+    interp.execute(prelude.program, prelude.table)
+
+    printBreak()
+    result = run_phases(text, prelude.table, today)
+    for d in result.diagnostics:
+        print(d)
+    if not result.ok:
+        print('Result: REJECTED (syntax)' if not result.syntax_ok else 'Result: REJECTED (semantic)')
+        return
+    for res in interp.execute(result.program, result.table):
+        print(res.message)
+        if res.sql:
+            print('  [SQL] ' + res.sql.replace('\n', '\n        '))
+    interp.close()
+
+
 def main(argv):
     if len(argv) < 1:
         print('python3 run.py gen            # generate lexer/parser/visitor from the grammar')
         print('python3 run.py test           # run every file in tests/')
         print('python3 run.py try "<text>"   # check one sentence; use \\n between lines, or give a file')
+        print('python3 run.py exec "<text>"  # check and run a script (or file) with the interpreter')
     elif argv[0] == 'gen':
         generateAntlr2Python()
     elif argv[0] == 'test':
         runTest()
     elif argv[0] == 'try' and len(argv) > 1:
         tryText(argv[1])
+    elif argv[0] == 'exec' and len(argv) > 1:
+        execText(argv[1])
 
 
 if __name__ == '__main__':

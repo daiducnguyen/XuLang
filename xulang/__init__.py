@@ -9,3 +9,4 @@ from .nodes import dump, to_text
 from .builder import ASTBuilder
 from .checker import check, SymbolTable, Diagnostic
 from .api import analyse, Result
+from .interpreter import Interpreter, StatementResult
