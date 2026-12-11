@@ -1,21 +1,23 @@
 import streamlit as st
-from xulang import SymbolTable, analyse
+from xulang import Interpreter, SymbolTable, analyse
 
 
 st.set_page_config(page_title="XuLang", page_icon="💸")
 st.title("XuLang — trợ lý chi tiêu")
-st.caption("Nhập câu lệnh XuLang bằng tiếng Việt để kiểm tra.")
+st.caption("Nhập câu lệnh XuLang bằng tiếng Việt.")
 
-st.info(
-    "Hiện app kiểm tra cú pháp và ý nghĩa câu lệnh. "
-    "Phần thực thi truy vấn, lưu chi tiêu và tính tổng chưa được triển khai."
-)
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
 if "symbol_table" not in st.session_state:
     st.session_state.symbol_table = SymbolTable()
+
+if "interpreter" not in st.session_state:
+    st.session_state.interpreter = Interpreter()
+
+if "last_execution" not in st.session_state:
+    st.session_state.last_execution = []
 
 if "last_analysis" not in st.session_state:
     st.session_state.last_analysis = None
@@ -32,20 +34,27 @@ if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
 
     result = analyse(prompt, st.session_state.symbol_table)
+    execution_results = []
 
     if result.ok:
         st.session_state.symbol_table = result.table
+        execution_results = st.session_state.interpreter.execute(
+            result.program,
+            result.table,
+        )
 
-    if result.ok:
         if result.warnings:
-            reply = "Đã kiểm tra xong. Câu lệnh hợp lệ nhưng có cảnh báo."
+            reply = "Câu lệnh hợp lệ nhưng có thông báo."
         else:
-            reply = (
-                "Đã kiểm tra xong. Cú pháp và ý nghĩa hợp lệ. "
-                "Lưu ý: câu lệnh chưa được thực thi vì interpreter chưa có."
+            reply = "Câu lệnh hợp lệ và đã được thực thi."
+
+        if execution_results:
+            reply += "\n\n" + "\n\n".join(
+                item.message for item in execution_results
             )
+
     elif result.syntax_ok:
-        reply = "Câu lệnh có lỗi ngữ nghĩa nên chưa được chấp nhận."
+        reply = "Câu lệnh có lỗi ngữ nghĩa nên chưa được thực thi."
     else:
         reply = "Câu lệnh có lỗi cú pháp nên chưa được phân tích tiếp."
 
@@ -58,7 +67,9 @@ if prompt:
             )
         reply += "\n\n" + "\n".join(details)
 
-    st.session_state.messages.append({"role": "assistant", "content": reply})
+    st.session_state.messages.append(
+        {"role": "assistant", "content": reply}
+    )
 
     st.session_state.last_analysis = {
         "tokens": result.tokens,
@@ -66,11 +77,21 @@ if prompt:
         "ast": result.ast,
     }
 
+    st.session_state.last_execution = [
+        {
+            "kind": item.kind,
+            "message": item.message,
+            "sql": item.sql,
+            "data": item.data,
+        }
+        for item in execution_results
+    ]
+
     st.rerun()
 
 
 if st.session_state.last_analysis:
-    with st.expander("Xem bên trong: tokens → parse tree → AST"):
+    with st.expander("Xem bên trong: tokens → parse tree → AST → SQL"):
         st.subheader("Tokens")
         st.table(
             [
@@ -88,3 +109,16 @@ if st.session_state.last_analysis:
             st.code(ast_text, language="text")
         else:
             st.write("Không có AST vì câu lệnh bị lỗi cú pháp.")
+
+        st.subheader("Kết quả thực thi")
+        if not st.session_state.last_execution:
+            st.write("Không có kết quả thực thi.")
+        else:
+            for item in st.session_state.last_execution:
+                st.markdown(f"**{item['kind']}** — {item['message']}")
+
+                if item["sql"]:
+                    st.code(item["sql"], language="sql")
+
+                if item["data"] is not None:
+                    st.json(item["data"])
