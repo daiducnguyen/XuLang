@@ -1,0 +1,426 @@
+/* =====================================================================
+ * XuLang — Light Luxury Mode (Platinum Silver + Champagne Gold)
+ * Private Banking / Platinum Card aesthetic
+ * ===================================================================== */
+
+:root {
+    --xu-bg-top: #f4f5f7;
+    --xu-bg-mid: #eceef2;
+    --xu-bg-bot: #f8f9fb;
+    --xu-glass: rgba(255, 255, 255, 0.78);
+    --xu-glass-hover: rgba(255, 255, 255, 0.94);
+    --xu-border: rgba(148, 163, 184, 0.28);
+    --xu-gold: #c59b27;
+    --xu-gold-deep: #9a7418;
+    --xu-gold-soft: #f3e5ab;
+    --xu-gold-tint: rgba(197, 155, 39, 0.11);
+    --xu-ink: #181a20;
+    --xu-ink-soft: #333845;
+    --xu-muted: #646b7a;
+}
+
+/* Base Platinum Silver silk canvas */
+.stApp {
+    background:
+        radial-gradient(circle at 12% 10%, rgba(212, 175, 55, 0.10), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.85), transparent 40%),
+        radial-gradient(circle at 50% 95%, rgba(203, 213, 225, 0.35), transparent 45%),
+        linear-gradient(180deg, var(--xu-bg-top) 0%, var(--xu-bg-mid) 52%, var(--xu-bg-bot) 100%) !important;
+    color: var(--xu-ink) !important;
+}
+
+.stApp h1, .stApp h2, .stApp h3 {
+    color: var(--xu-ink) !important;
+    letter-spacing: -0.015em;
+}
+
+.stApp p, .stApp li, .stApp label,
+.stApp [data-testid="stMarkdownContainer"] {
+    color: var(--xu-ink-soft) !important;
+}
+
+.stApp [data-testid="stCaptionContainer"] p {
+    color: var(--xu-muted) !important;
+}
+
+/* Hide Streamlit Deploy toolbar & keep header transparent */
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+div[data-testid="stToolbar"], #MainMenu, footer {
+    visibility: hidden !important;
+    display: none !important;
+}
+
+/* Transparent bottom container */
+div[data-testid="stBottom"],
+div[data-testid="stBottomBlockContainer"] {
+    background: transparent !important;
+}
+
+/* Frosted white-platinum chat input with champagne gold accent */
+div[data-testid="stChatInput"] > div {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border: 1px solid rgba(197, 155, 39, 0.42) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07) !important;
+}
+div[data-testid="stChatInput"] textarea {
+    color: var(--xu-ink) !important;
+}
+div[data-testid="stChatInput"] textarea::placeholder {
+    color: var(--xu-muted) !important;
+}
+
+/* Frosted platinum chat messages */
+div[data-testid="stChatMessage"] {
+    background: var(--xu-glass) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border: 1px solid var(--xu-border) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    padding: 13px 16px !important;
+    margin-bottom: 10px !important;
+}
+
+/* Platinum buttons with champagne gold hover */
+.stButton > button {
+    background: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(14px) !important;
+    border: 1px solid var(--xu-border) !important;
+    color: var(--xu-ink) !important;
+    border-radius: 14px !important;
+    font-weight: 500 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.stButton > button:hover {
+    background: linear-gradient(135deg, #ffffff 0%, #fdf8e7 100%) !important;
+    border-color: var(--xu-gold) !important;
+    color: var(--xu-gold-deep) !important;
+    box-shadow: 0 6px 18px rgba(197, 155, 39, 0.18) !important;
+}
+
+/* Expander & Tabs */
+div[data-testid="stExpander"] {
+    background: var(--xu-glass) !important;
+    backdrop-filter: blur(16px) !important;
+    border: 1px solid var(--xu-border) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04) !important;
+}
+button[data-baseweb="tab"] {
+    color: var(--xu-muted) !important;
+    font-weight: 500 !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    color: var(--xu-gold-deep) !important;
+    font-weight: 600 !important;
+}
+div[data-baseweb="tab-highlight"] {
+    background: linear-gradient(90deg, #d4af37, #9a7418) !important;
+}
+
+/* ---------------- Chat Homepage specifics ---------------- */
+.xu-icon-btn button {
+    width: 50px !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    padding: 0 !important;
+    border-radius: 16px !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(197, 155, 39, 0.45) !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff !important;
+    font-size: 1.5rem !important;
+}
+.xu-icon-btn button:hover {
+    transform: translateY(-2px) scale(1.06);
+}
+
+.xu-welcome {
+    background: var(--xu-glass);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+    border-radius: 24px;
+    padding: 30px 24px 22px 24px;
+    text-align: center;
+    margin: 18px 0 14px 0;
+}
+.xu-welcome-orb {
+    width: 66px;
+    height: 66px;
+    margin: 0 auto 14px auto;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #ffffff, #f3e5ab 46%, #d4af37 86%, #b08922 100%);
+    box-shadow: 0 10px 28px rgba(197, 155, 39, 0.34), inset 0 0 14px rgba(255, 255, 255, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.85rem;
+}
+.xu-welcome-title {
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--xu-ink);
+    margin-bottom: 4px;
+}
+.xu-welcome-sub {
+    font-size: 0.86rem;
+    color: var(--xu-muted);
+}
+
+.xu-chip button {
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid var(--xu-border) !important;
+    font-size: 0.90rem !important;
+    padding: 8px 14px !important;
+    color: var(--xu-ink) !important;
+}
+
+/* ---------------- Dashboard specifics ---------------- */
+.xu-brand {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--xu-ink);
+    letter-spacing: -0.02em;
+}
+.xu-brand-gold {
+    background: linear-gradient(135deg, #c59b27 0%, #8f6b12 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.xu-allowance-val {
+    font-size: 1.58rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #b88e20 0%, #87630e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-align: right;
+    line-height: 1.15;
+}
+.xu-allowance-lbl {
+    font-size: 0.76rem;
+    color: var(--xu-muted);
+    text-align: right;
+}
+
+.xu-card {
+    background: var(--xu-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--xu-border);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    padding: 18px 20px;
+    height: 100%;
+    transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.xu-card:hover {
+    border-color: rgba(197, 155, 39, 0.55);
+    background: var(--xu-glass-hover);
+    box-shadow: 0 12px 32px rgba(197, 155, 39, 0.10);
+}
+.xu-icon {
+    font-size: 1.65rem;
+    margin-bottom: 8px;
+    line-height: 1;
+}
+.xu-value {
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: var(--xu-ink);
+    line-height: 1.2;
+}
+.xu-value-gold {
+    font-size: 1.55rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #b88e20 0%, #87630e 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.2;
+}
+.xu-value-rose {
+    font-size: 1.55rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.2;
+}
+.xu-label {
+    font-size: 0.82rem;
+    color: var(--xu-muted);
+    margin-top: 6px;
+}
+.xu-kpi-hint {
+    font-size: 0.72rem;
+    color: #8a91a0;
+    margin-top: 6px;
+}
+.xu-title-sm {
+    font-size: 0.90rem;
+    font-weight: 600;
+    color: var(--xu-ink);
+    margin-bottom: 8px;
+}
+.xu-tip-body {
+    font-size: 0.87rem;
+    color: var(--xu-ink-soft);
+    line-height: 1.5;
+}
+
+/* Left vertical budget ring rail */
+.xu-rail {
+    background: var(--xu-glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--xu-border);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    border-radius: 22px;
+    padding: 18px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+.xu-ring-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+.xu-ring-caption {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--xu-ink);
+    margin-top: 6px;
+    line-height: 1.25;
+}
+.xu-ring-sub {
+    font-size: 0.69rem;
+    color: var(--xu-muted);
+    margin-top: 2px;
+}
+
+/* Monthly stats */
+.xu-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+}
+.xu-stat-num {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--xu-gold-deep);
+    line-height: 1.15;
+}
+.xu-stat-lbl {
+    font-size: 0.75rem;
+    color: var(--xu-muted);
+}
+
+/* Recent transaction horizontal cards */
+.xu-tx-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 10px;
+}
+.xu-tx-card {
+    background: var(--xu-glass);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--xu-border);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.045);
+    border-radius: 18px;
+    padding: 14px 16px;
+}
+.xu-tx-card-first {
+    background: linear-gradient(145deg, #ffffff 0%, #fdf7e3 100%);
+    border: 1px solid rgba(197, 155, 39, 0.65);
+    border-radius: 18px;
+    padding: 14px 16px;
+    box-shadow: 0 10px 26px rgba(197, 155, 39, 0.16);
+}
+.xu-tx-name {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--xu-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.xu-tx-amt {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: #db2777;
+    margin: 5px 0 10px 0;
+}
+.xu-pill {
+    display: inline-block;
+    font-size: 0.71rem;
+    font-weight: 500;
+    color: var(--xu-ink-soft);
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    padding: 3px 9px;
+}
+
+/* Right floating chat orb & bubbles */
+.xu-orb-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 16px 0 20px 0;
+}
+.xu-orb {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #ffffff, #f3e5ab 46%, #d4af37 86%, #b08922 100%);
+    box-shadow: 0 10px 28px rgba(197, 155, 39, 0.34), inset 0 0 14px rgba(255, 255, 255, 0.75);
+}
+.xu-chat-scroll {
+    max-height: 330px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 8px;
+}
+.xu-chat-bubble-bot {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--xu-border);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    border-radius: 14px;
+    padding: 10px 13px;
+    font-size: 0.85rem;
+    color: var(--xu-ink);
+    margin-bottom: 8px;
+    line-height: 1.45;
+}
+.xu-chat-bubble-user {
+    background: linear-gradient(135deg, #fdf8e7 0%, #f7ebbf 100%);
+    border: 1px solid rgba(197, 155, 39, 0.45);
+    border-radius: 14px;
+    padding: 9px 13px;
+    font-size: 0.85rem;
+    color: var(--xu-ink);
+    margin: 0 0 8px 24px;
+    text-align: right;
+}
+.xu-alert-pill {
+    background: rgba(254, 243, 199, 0.90);
+    border: 1px solid var(--xu-gold);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #854d0e;
+    margin-bottom: 8px;
+}
