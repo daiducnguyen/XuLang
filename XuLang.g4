@@ -17,15 +17,15 @@ grammar XuLang;
 // ===== Parser rules =====
 program     : NEWLINE* statement (NEWLINE+ statement)* NEWLINE* EOF ;
 
-statement   : spend
-            | groupDecl
-            | budget
-            | query
-            | alertRule
-            | income
-            | savingGoal
-            | deleteSpend
-            ;
+statement: spend
+       | groupDecl
+       | budget
+       | query
+       | alertRule
+       | income
+       | savingGoal
+       | deleteSpend
+       ;
 
 // ---- 1. Record expenses ----
 spend       : (date COLON)? item (COMMA item)* ;        // hôm nay: cơm tấm 40k, cf 29k
@@ -40,53 +40,53 @@ budget      : NGAN_SACH name MONEY SLASH period ;        // ngân sách cafe 500
 
 // ---- 4. Query ----
 // Each alternative has a label (#...), so the visitor gets one method per kind of query
-query       : XEM TONG name timeRange                    # totalQuery     // xem tổng cafe tháng này
-            | XEM CHI_TIET name timeRange                # detailQuery    // xem chi tiết ăn uống tuần này
-            | XEM TOP NUMBER NHOM timeRange              # topQuery       // xem top 3 nhóm tháng này
-            | SO_SANH name timeRange VOI timeRange       # compareQuery   // so sánh cafe tháng này với tháng trước
-            | XEM TRUNG_BINH name timeRange              # averageQuery   // xem trung bình ăn uống tháng này
-            | XEM HAN_MUC                                # allowanceQuery // xem hạn mức
-            ;
+query  : XEM TONG name timeRange                    # totalQuery     // xem tổng cafe tháng này
+       | XEM CHI_TIET name timeRange                # detailQuery    // xem chi tiết ăn uống tuần này
+       | XEM TOP NUMBER NHOM timeRange              # topQuery       // xem top 3 nhóm tháng này
+       | SO_SANH name timeRange VOI timeRange       # compareQuery   // so sánh cafe tháng này với tháng trước
+       | XEM TRUNG_BINH name timeRange              # averageQuery   // xem trung bình ăn uống tháng này
+       | XEM HAN_MUC                                # allowanceQuery // xem hạn mức
+       ;
 // Note: the rule must not be called "range" (it clashes with Python's built-in range)
-timeRange   : period (NAY | TRUOC)                       // this/last: tháng này, tuần trước
-            | HOM_NAY
-            | HOM_QUA
-            ;
+timeRange : period (NAY | TRUOC)                       // this/last: tháng này, tuần trước
+       | HOM_NAY
+       | HOM_QUA
+       ;
 period      : NGAY | TUAN | THANG | NAM ;                // day | week | month | year
 
 // ---- 5. Alert rule ----
 alertRule   : KHI cond THI BAO STRING ;                  // when <condition> then notify "<message>"
 
 // Conditions: 3 precedence levels (or < and < not)
-cond        : cond HOAC andCond                          // lowest level: "hoặc" (or)
-            | andCond
-            ;
-andCond     : andCond VA notCond                         // "và" (and)
-            | notCond
-            ;
-notCond     : KHONG notCond                              // highest level: "không" (not)
-            | comparison
-            | LPAREN cond RPAREN
-            ;
+cond : cond HOAC andCond                          // lowest level: "hoặc" (or)
+       | andCond
+       ;
+andCond: andCond VA notCond                         // "và" (and)
+       | notCond
+       ;
+notCond: KHONG notCond                              // highest level: "không" (not)
+       | comparison
+       | LPAREN cond RPAREN
+       ;
 comparison  : expr compOp expr ;
 compOp      : GT | LT | GE | LE | EQ | NEQ ;
 
 // Arithmetic: + - bind looser than * /
-expr        : expr (PLUS | MINUS) term
-            | term
-            ;
-term        : term (MUL | SLASH) factor
-            | factor
-            ;
-factor      : MONEY
-            | NUMBER
-            | call
-            | HAN_MUC                                    // daily allowance (Money): hạn mức
-            | LPAREN expr RPAREN
-            ;
-call        : CHI LPAREN name COMMA period RPAREN        # spentCall      // amount spent: chi(cafe, tuần)
-            | NGAN_SACH LPAREN name RPAREN               # budgetCall     // budget:       ngân sách(cafe)
-            ;
+expr   : expr (PLUS | MINUS) term
+       | term
+       ;
+term   : term (MUL | SLASH) factor
+       | factor
+       ;
+factor : MONEY
+       | NUMBER
+       | call
+       | HAN_MUC                                    // daily allowance (Money): hạn mức
+       | LPAREN expr RPAREN
+       ;
+call   : CHI LPAREN name COMMA period RPAREN        # spentCall      // amount spent: chi(cafe, tuần)
+       | NGAN_SACH LPAREN name RPAREN               # budgetCall     // budget:       ngân sách(cafe)
+       ;
 
 // ---- 6. Declare income ----
 income      : THU_NHAP name MONEY SLASH period ;         // thu nhập lương 8tr / tháng
@@ -103,8 +103,8 @@ deleteSpend : XOA spend ;                                // xoá hôm nay: cf 29
 name        : word+ ;
 word        : WORD | NUMBER | softKeyword ;
 softKeyword : NHOM | XEM | TONG | TOP | CHI | BAO | VA | KHONG | VOI
-            | NGAY | TUAN | THANG | NAM | NAY | TRUOC
-            ;
+       | NGAY | TUAN | THANG | NAM | NAY | TRUOC
+       ;
 
 // ===== Lexer rules =====
 // Multi-word keywords are a single token and allow several spaces in between.
