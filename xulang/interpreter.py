@@ -16,12 +16,25 @@ SymbolTable (the table analyse() returns), so there is one copy of them:
 """
 import calendar
 import datetime
+import json
 import sqlite3
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from . import nodes as N
-from .checker import ALL_GROUP, OTHER_GROUP, SymbolTable, fmt_money, norm, to_monthly
+from .checker import (
+    ALL_GROUP,
+    OTHER_GROUP,
+    BudgetInfo,
+    GroupInfo,
+    IncomeInfo,
+    SavingInfo,
+    SymbolTable,
+    fmt_money,
+    item_matches_member,
+    norm,
+    to_monthly,
+)
 
 
 # ---------------------------------------------------------------- results
@@ -78,6 +91,24 @@ def resolve_time_range(tr: N.TimeRange, today: datetime.date) -> Tuple[datetime.
     return datetime.date(prev_year, 1, 1), datetime.date(prev_year, 12, 31)
 
 
+def cond_to_text(node: N.Node) -> str:
+    """Turn a condition AST back into XuLang text (used to persist alert rules in SQLite)."""
+    if isinstance(node, N.Or):
+        return f"({cond_to_text(node.left)} hoặc {cond_to_text(node.right)})"
+    if isinstance(node, N.And):
+        return f"({cond_to_text(node.left)} và {cond_to_text(node.right)})"
+    if isinstance(node, N.Not):
+        return f"không ({cond_to_text(node.operand)})"
+    if isinstance(node, N.Compare):
+        return f"{N.to_text(node.left)} {node.op} {N.to_text(node.right)}"
+    return ""
+
+
+def rule_to_text(rule: N.AlertRule) -> str:
+    """Turn an AlertRule AST back into a valid XuLang statement."""
+    return f'khi {cond_to_text(rule.condition)} thì báo "{rule.message}"'
+
+
 def render_sql(sql: str, params: Sequence[Any]) -> str:
     """Format parameterized SQL with readable values for display (never used for execution)."""
     rendered = sql
@@ -125,7 +156,7 @@ class Interpreter:
         return self.table.saving_goal
 
     def _init_db(self):
-        self.conn.execute(
+        self.conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS expenses (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -133,10 +164,134 @@ class Interpreter:
                 item_name   TEXT NOT NULL,
                 item_norm   TEXT NOT NULL,
                 amount      INTEGER NOT NULL
-            )
+            );
+            CREATE TABLE IF NOT EXISTS groups (
+                group_key   TEXT PRIMARY KEY,
+                name        TEXT NOT NULL,
+                members     TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS budgets (
+                target_key  TEXT PRIMARY KEY,
+                target      TEXT NOT NULL,
+                amount      INTEGER NOT NULL,
+                period      TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS incomes (
+                income_key  TEXT PRIMARY KEY,
+                name        TEXT NOT NULL,
+                amount      INTEGER NOT NULL,
+                period      TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS saving_goal (
+                id          INTEGER PRIMARY KEY CHECK (id = 1),
+                amount      INTEGER NOT NULL,
+                period      TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS alert_rules (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                source      TEXT NOT NULL UNIQUE,
+                was_true    INTEGER NOT NULL DEFAULT 0
+            );
             """
         )
         self.conn.commit()
+
+    def _save_declarations(self):
+        """Persist current groups, budgets, incomes, and saving goal into SQLite."""
+        cur = self.conn.cursor()
+        cur.execute("DELETE FROM groups")
+        for key, g in self.table.groups.items():
+            cur.execute(
+                "INSERT INTO groups (group_key, name, members) VALUES (?, ?, ?)",
+                (key, g.name, json.dumps(g.members, ensure_ascii=False)),
+            )
+
+        cur.execute("DELETE FROM budgets")
+        for key, b in self.table.budgets.items():
+            cur.execute(
+                "INSERT INTO budgets (target_key, target, amount, period) VALUES (?, ?, ?, ?)",
+                (key, b.target, b.amount, b.period),
+            )
+
+        cur.execute("DELETE FROM incomes")
+        for key, inc in self.table.incomes.items():
+            cur.execute(
+                "INSERT INTO incomes (income_key, name, amount, period) VALUES (?, ?, ?, ?)",
+                (key, inc.name, inc.amount, inc.period),
+            )
+
+        cur.execute("DELETE FROM saving_goal")
+        if self.table.saving_goal is not None:
+            cur.execute(
+                "INSERT INTO saving_goal (id, amount, period) VALUES (1, ?, ?)",
+                (self.table.saving_goal.amount, self.table.saving_goal.period),
+            )
+        self.conn.commit()
+
+    def _save_rules(self):
+        """Persist saved alert rules and their trigger state into SQLite."""
+        cur = self.conn.cursor()
+        cur.execute("DELETE FROM alert_rules")
+        for rule, was_true in zip(self.rules, self.rule_was_true):
+            cur.execute(
+                "INSERT OR IGNORE INTO alert_rules (source, was_true) VALUES (?, ?)",
+                (rule_to_text(rule), 1 if was_true else 0),
+            )
+        self.conn.commit()
+
+    def load_state(self) -> SymbolTable:
+        """Reload groups, budgets, incomes, saving goal, items, and alert rules from SQLite."""
+        table = SymbolTable()
+        for r in self.conn.execute("SELECT group_key, name, members FROM groups"):
+            table.groups[r["group_key"]] = GroupInfo(r["name"], json.loads(r["members"]))
+        for r in self.conn.execute("SELECT target_key, target, amount, period FROM budgets"):
+            table.budgets[r["target_key"]] = BudgetInfo(r["target"], int(r["amount"]), r["period"])
+        for r in self.conn.execute("SELECT income_key, name, amount, period FROM incomes"):
+            table.incomes[r["income_key"]] = IncomeInfo(r["name"], int(r["amount"]), r["period"])
+        sg = self.conn.execute("SELECT amount, period FROM saving_goal WHERE id = 1").fetchone()
+        if sg is not None:
+            table.saving_goal = SavingInfo(int(sg["amount"]), sg["period"])
+        for r in self.conn.execute("SELECT DISTINCT item_norm, item_name FROM expenses"):
+            table.items[r["item_norm"]] = r["item_name"]
+
+        self.table = table
+        self.rules = []
+        self.rule_was_true = []
+
+        rule_rows = self.conn.execute(
+            "SELECT source, was_true FROM alert_rules ORDER BY id ASC"
+        ).fetchall()
+        if rule_rows:
+            from .api import parse
+            from .builder import ASTBuilder
+
+            for r in rule_rows:
+                _, _, tree, diags = parse(r["source"])
+                if not diags:
+                    prog = ASTBuilder().visit(tree)
+                    for stmt in prog.statements:
+                        if isinstance(stmt, N.AlertRule):
+                            self.rules.append(stmt)
+                            self.rule_was_true.append(bool(r["was_true"]))
+        return table
+
+    def reset_all(self) -> SymbolTable:
+        """Clear all SQLite tables and reset in-memory state."""
+        self.conn.executescript(
+            """
+            DELETE FROM expenses;
+            DELETE FROM groups;
+            DELETE FROM budgets;
+            DELETE FROM incomes;
+            DELETE FROM saving_goal;
+            DELETE FROM alert_rules;
+            """
+        )
+        self.conn.commit()
+        self.table = SymbolTable()
+        self.rules = []
+        self.rule_was_true = []
+        return self.table
 
     def close(self):
         self.conn.close()
@@ -147,12 +302,96 @@ class Interpreter:
         table the checker returned for it: it already holds the program's declarations
         (read first, so a group can be used before the line that declares it)."""
         self.table = table
+        self._save_declarations()
         results: List[StatementResult] = []
         for stmt in program.statements:
             method = getattr(self, "exec_" + type(stmt).__name__, None)
             if method is not None:
                 results.extend(method(stmt))
         return results
+
+    # ---- public read API for UI / callers ----
+    def infer_item_group(self, item_norm: str) -> str:
+        """Return the most specific declared group matching item_norm, or 'khác'."""
+        nested = {
+            norm(m)
+            for g in self.groups.values()
+            for m in g.members
+            if norm(m) in self.groups
+        }
+        ordered_keys = [k for k in self.groups if k in nested] + [
+            k for k in self.groups if k not in nested
+        ]
+        for gk in ordered_keys:
+            g = self.groups[gk]
+            for m in g.members:
+                mk = norm(m)
+                if mk not in self.groups and item_matches_member(item_norm, mk):
+                    return g.name
+        return OTHER_GROUP
+
+    def get_recent_expenses(self, limit: int = 50) -> List[Dict[str, Any]]:
+        """Return recent expenses from SQLite with resolved group names and date labels."""
+        rows = self.conn.execute(
+            "SELECT spent_date, item_name, item_norm, amount "
+            "FROM expenses ORDER BY spent_date DESC, id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        today = self.today
+        yesterday = today - datetime.timedelta(days=1)
+        result: List[Dict[str, Any]] = []
+        for r in rows:
+            d = datetime.date.fromisoformat(r["spent_date"])
+            if d == today:
+                date_short = "Hôm nay"
+            elif d == yesterday:
+                date_short = "Hôm qua"
+            else:
+                date_short = d.strftime("%d/%m")
+            result.append(
+                {
+                    "date": d.strftime("%d/%m/%Y"),
+                    "date_iso": r["spent_date"],
+                    "date_short": date_short,
+                    "item": r["item_name"],
+                    "group": self.infer_item_group(r["item_norm"]),
+                    "amount": int(r["amount"]),
+                }
+            )
+        return result
+
+    def get_budget_progress(self) -> List[Dict[str, Any]]:
+        """Return current spending progress for every declared budget."""
+        progress: List[Dict[str, Any]] = []
+        for key, b in self.budgets.items():
+            spent, _ = self._query_total(b.target, N.TimeRange(b.period, "this"))
+            pct = (spent / b.amount * 100.0) if b.amount > 0 else 0.0
+            label = "Tổng ngân sách" if key == ALL_GROUP else f"Ngân sách {b.target}"
+            progress.append(
+                {
+                    "key": key,
+                    "target": b.target,
+                    "label": label,
+                    "period": b.period,
+                    "spent": spent,
+                    "limit": b.amount,
+                    "pct": pct,
+                }
+            )
+        return progress
+
+    def get_monthly_summary(self) -> Dict[str, Any]:
+        """Return this month's financial overview (income, spending, saving, allowance, counts)."""
+        _, info, _ = self._compute_allowance()
+        return {
+            **info,
+            "has_income": bool(self.incomes),
+            "has_saving_goal": self.saving_goal is not None,
+            "month": self.today.month,
+            "group_count": len(self.groups),
+            "budget_count": len(self.budgets),
+            "rule_count": len(self.rules),
+        }
 
     # ---- SQL translation helpers ----
     def _expand_group_patterns(self, group_key: str, visited: Optional[Set[str]] = None) -> List[str]:
@@ -471,8 +710,16 @@ class Interpreter:
 
     # ---- 5. AlertRule ----
     def exec_AlertRule(self, stmt: N.AlertRule) -> List[StatementResult]:
+        if stmt in self.rules:
+            return [
+                StatementResult(
+                    kind="rule",
+                    message=f'Quy tắc cảnh báo đã tồn tại: "{stmt.message}"',
+                )
+            ]
         self.rules.append(stmt)
         self.rule_was_true.append(False)    # so it can fire on the next expense
+        self._save_rules()
         return [
             StatementResult(
                 kind="rule",
@@ -571,6 +818,8 @@ class Interpreter:
                     )
                 )
             self.rule_was_true[i] = now
+        if self.rules:
+            self._save_rules()
         return alerts
 
     def _eval_cond(self, node: N.Node) -> bool:

@@ -1,0 +1,61 @@
+<!-- template: welcome -->
+<div class="xu-welcome">
+  <div class="xu-welcome-orb">💸</div>
+  <div class="xu-welcome-title">Chào bạn! Hôm nay bạn chi tiêu gì nào? 🌸</div>
+  <div class="xu-welcome-sub">Gõ tự nhiên như ghi chú, hoặc bấm nhanh một gợi ý bên dưới nhé</div>
+</div>
+
+<!-- template: brand -->
+<div class="xu-brand">💸 <span class="xu-brand-gold">XuLang</span></div>
+
+<!-- template: allowance_header -->
+<div class="xu-allowance-val">{val}</div>
+<div class="xu-allowance-lbl">{lbl}</div>
+
+<!-- template: kpi_card -->
+<div class="xu-card">
+  <div class="xu-icon">{icon}</div>
+  <div class="{val_class}">{value}</div>
+  <div class="xu-label">{label}</div>
+  {hint}
+</div>
+
+<!-- template: stats_card -->
+<div class="xu-card">
+  <div class="xu-title-sm">Hoạt động tháng {month}</div>
+  <div class="xu-stat-grid">
+    <div><div class="xu-stat-num">{tx_count}</div><div class="xu-stat-lbl">khoản chi</div></div>
+    <div><div class="xu-stat-num">{group_count}</div><div class="xu-stat-lbl">nhóm</div></div>
+    <div><div class="xu-stat-num">{budget_count}</div><div class="xu-stat-lbl">ngân sách</div></div>
+    <div><div class="xu-stat-num">{rule_count}</div><div class="xu-stat-lbl">cảnh báo</div></div>
+  </div>
+</div>
+
+<!-- template: tip_card -->
+<div class="xu-card">
+  <div class="xu-title-sm">Gợi ý tài chính</div>
+  <div class="xu-tip-body">{tip}</div>
+</div>
+
+<!-- template: ring_item -->
+<div class="xu-ring-item">
+  <svg width="84" height="84" viewBox="0 0 84 84">
+    <circle cx="42" cy="42" r="32" fill="none" stroke="rgba(148,163,184,0.24)" stroke-width="6.5"/>
+    <circle cx="42" cy="42" r="32" fill="none" stroke="{stroke}" stroke-width="6.5"
+            stroke-linecap="round" stroke-dasharray="{circumference}" stroke-dashoffset="{offset}"
+            transform="rotate(-90 42 42)"/>
+    <text x="42" y="46" text-anchor="middle" fill="#181a20" font-size="15" font-weight="700">{pct_round}%</text>
+  </svg>
+  <div class="xu-ring-caption">{label}</div>
+  <div class="xu-ring-sub">{sub}</div>
+</div>
+
+<!-- template: tx_card -->
+<div class="{card_class}">
+  <div class="xu-tx-name">{item}</div>
+  <div class="xu-tx-amt">- {amount}</div>
+  <span class="xu-pill">{group} · {date_short}</span>
+</div>
+
+<!-- template: orb -->
+<div class="xu-orb-wrap"><div class="xu-orb"></div></div>
