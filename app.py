@@ -287,19 +287,19 @@ def render_chat_view():
         q1, q2, q3 = st.columns(3, gap="small")
         with q1:
             st.markdown('<div class="xu-chip">', unsafe_allow_html=True)
-            if st.button("☕ cf 29k, trà sữa 45k", use_container_width=True):
+            if st.button("☕ cf 29k, trà sữa 45k", width="stretch"):
                 run_xulang_input("hôm nay: cf 29k, trà sữa 45k")
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
         with q2:
             st.markdown('<div class="xu-chip">', unsafe_allow_html=True)
-            if st.button("🍜 cơm tấm 40k", use_container_width=True):
+            if st.button("🍜 cơm tấm 40k", width="stretch"):
                 run_xulang_input("hôm nay: cơm tấm 40k")
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
         with q3:
             st.markdown('<div class="xu-chip">', unsafe_allow_html=True)
-            if st.button("🪄 Nạp dữ liệu mẫu", use_container_width=True):
+            if st.button("🪄 Nạp dữ liệu mẫu", width="stretch"):
                 load_sample_data()
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
@@ -341,11 +341,11 @@ def render_dashboard_view():
     with t_left:
         st.markdown(TPL["brand"], unsafe_allow_html=True)
     with t_sample:
-        if st.button("✨ Nạp dữ liệu mẫu", use_container_width=True):
+        if st.button("✨ Nạp dữ liệu mẫu", width="stretch"):
             load_sample_data()
             st.rerun()
     with t_back:
-        if st.button("← Quay lại Chat", use_container_width=True):
+        if st.button("← Quay lại Chat", width="stretch"):
             st.session_state.view = "chat"
             st.rerun()
     with t_right:
@@ -526,7 +526,7 @@ def render_dashboard_view():
                         }
                         for tx in expenses
                     ],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             else:
